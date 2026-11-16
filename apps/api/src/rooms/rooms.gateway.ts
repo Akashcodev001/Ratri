@@ -684,22 +684,23 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     const presenter = participantsMap?.get(client.id);
 
     if (isSharing) {
-      state.previousMode = state.mode;
+      state.previousMode = state.mode !== 'SCREEN_SHARE' ? state.mode : 'VC';
       state.mode = 'SCREEN_SHARE';
       state.activePresenterSocketId = client.id;
       state.activePresenterName = presenter?.name || 'Participant';
     } else {
-      if (state.mode === 'SCREEN_SHARE') {
-        state.mode = state.previousMode !== 'SCREEN_SHARE' ? state.previousMode : 'VC';
-        delete state.activePresenterSocketId;
-        delete state.activePresenterName;
-      }
+      state.mode = 'VC';
+      state.previousMode = 'VC';
+      delete state.activePresenterSocketId;
+      delete state.activePresenterName;
     }
 
     this.broadcastRoomMode(code);
     client.to(code).emit('remote_screen_status', {
       senderSocketId: client.id,
       isSharing,
+      streamId: typeof (data as any)?.streamId === 'string' ? this.sanitizeString((data as any).streamId, 100) : undefined,
+      trackId: typeof (data as any)?.trackId === 'string' ? this.sanitizeString((data as any).trackId, 100) : undefined,
     });
   }
 

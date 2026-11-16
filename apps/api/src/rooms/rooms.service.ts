@@ -220,6 +220,33 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
     return res.modifiedCount;
   }
 
+  async listRooms(limit = 50, page = 1) {
+    const skip = (page - 1) * limit;
+    const [rooms, total] = await Promise.all([
+      this.roomModel.find().sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
+      this.roomModel.countDocuments(),
+    ]);
+    return { rooms, total };
+  }
+
+  async deactivateRoomByAdmin(roomCode: string, reason = 'Terminated by administrator') {
+    const safeCode = String(roomCode || '').trim().toUpperCase();
+    const now = new Date();
+    const tombstonePurge = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+    return this.roomModel.findOneAndUpdate(
+      { roomCode: safeCode },
+      {
+        $set: {
+          status: 'DEACTIVATED',
+          endedAt: now,
+          endedReason: reason,
+          purgeAt: tombstonePurge,
+        },
+      },
+      { returnDocument: 'after', lean: true }
+    );
+  }
+
   async saveMessage(data: {
     roomCode: string;
     senderMemberId: string;
