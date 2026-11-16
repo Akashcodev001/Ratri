@@ -7,12 +7,24 @@ import { HomeSkeleton } from "./components/skeletons/HomeSkeleton";
 import { RoomSkeleton } from "./components/skeletons/RoomSkeleton";
 import { RatriIntro } from "./components/intro";
 import { GoogleAnalytics } from "./components/analytics/GoogleAnalytics";
+import { AdminAuthProvider } from "./admin/context/AdminAuthContext";
 
 // Route-level Code Splitting for Production Bundle Optimization
 const Home = React.lazy(() => import("./routes/Home").then(m => ({ default: m.Home })));
 const Room = React.lazy(() => import("./routes/Room").then(m => ({ default: m.Room })));
 const Features = React.lazy(() => import("./routes/Features").then(m => ({ default: m.Features })));
 const NotFound = React.lazy(() => import("./routes/NotFound").then(m => ({ default: m.NotFound })));
+
+// Admin Lazy Routes
+const AdminLayout = React.lazy(() => import("./admin/components/AdminLayout").then(m => ({ default: m.AdminLayout })));
+const AdminLoginPage = React.lazy(() => import("./admin/pages/AdminLoginPage").then(m => ({ default: m.AdminLoginPage })));
+const AdminOverviewPage = React.lazy(() => import("./admin/pages/AdminOverviewPage").then(m => ({ default: m.AdminOverviewPage })));
+const AdminAnalyticsPage = React.lazy(() => import("./admin/pages/AdminAnalyticsPage").then(m => ({ default: m.AdminAnalyticsPage })));
+const AdminVisitorsPage = React.lazy(() => import("./admin/pages/AdminVisitorsPage").then(m => ({ default: m.AdminVisitorsPage })));
+const AdminRoomsPage = React.lazy(() => import("./admin/pages/AdminRoomsPage").then(m => ({ default: m.AdminRoomsPage })));
+const AdminLogsPage = React.lazy(() => import("./admin/pages/AdminLogsPage").then(m => ({ default: m.AdminLogsPage })));
+const AdminSecurityPage = React.lazy(() => import("./admin/pages/AdminSecurityPage").then(m => ({ default: m.AdminSecurityPage })));
+const AdminSettingsPage = React.lazy(() => import("./admin/pages/AdminSettingsPage").then(m => ({ default: m.AdminSettingsPage })));
 
 // Prefetch helper for seamless room transition
 export const prefetchRoomChunk = () => {
@@ -86,6 +98,90 @@ function Layout() {
 }
 
 const router = createBrowserRouter([
+  // Public Admin Login Route (outside standard layout)
+  {
+    path: "/admin/login",
+    element: (
+      <SmartSuspense fallback={<HomeSkeleton />}>
+        <AdminLoginPage />
+      </SmartSuspense>
+    ),
+  },
+  // Protected Admin Control Center Layout
+  {
+    path: "/admin",
+    element: (
+      <SmartSuspense fallback={<HomeSkeleton />}>
+        <AdminLayout />
+      </SmartSuspense>
+    ),
+    children: [
+      {
+        index: true,
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <AdminOverviewPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "overview",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <AdminOverviewPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "analytics",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <AdminAnalyticsPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "visitors",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <AdminVisitorsPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "rooms",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <AdminRoomsPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "logs",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <AdminLogsPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "security",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <AdminSecurityPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "settings",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <AdminSettingsPage />
+          </SmartSuspense>
+        ),
+      },
+    ],
+  },
   {
     element: <Layout />,
     children: [
@@ -128,8 +224,10 @@ const router = createBrowserRouter([
 function App() {
   return (
     <ThemeProvider>
-      <RatriIntro />
-      <RouterProvider router={router} />
+      <AdminAuthProvider>
+        <RatriIntro />
+        <RouterProvider router={router} />
+      </AdminAuthProvider>
     </ThemeProvider>
   );
 }
