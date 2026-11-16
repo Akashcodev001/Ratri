@@ -67,11 +67,29 @@ interface DraggablePipProps {
   style?: React.CSSProperties;
 }
 
-const ICE_SERVERS = {
+const ICE_SERVERS: RTCConfiguration = {
   iceServers: [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
+    { urls: "stun:stun2.l.google.com:19302" },
+    { urls: "stun:openrelay.metered.ca:80" },
+    {
+      urls: "turn:openrelay.metered.ca:80",
+      username: "openrelayproject@gmail.com",
+      credential: "openrelayproject",
+    },
+    {
+      urls: "turn:openrelay.metered.ca:443",
+      username: "openrelayproject@gmail.com",
+      credential: "openrelayproject",
+    },
+    {
+      urls: "turns:openrelay.metered.ca:443?transport=tcp",
+      username: "openrelayproject@gmail.com",
+      credential: "openrelayproject",
+    },
   ],
+  iceCandidatePoolSize: 10,
 };
 
 const EMOJI_LIST = ["🔥", "🍿", "❤️", "👏", "😂", "🎉"];
@@ -218,6 +236,7 @@ export function Room() {
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
   const [remotePresenterSocketId, setRemotePresenterSocketId] = useState<string | null>(null);
+  const [remoteScreenStream, setRemoteScreenStream] = useState<MediaStream | null>(null);
 
   // Video Sync State
   const [videoUrlInput, setVideoUrlInput] = useState("");
@@ -292,11 +311,33 @@ export function Room() {
 
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const screenStreamRef = useRef<MediaStream | null>(null);
+  const remoteScreenVideoRef = useRef<HTMLVideoElement | null>(null);
+  const presenterScreenTrackIdRef = useRef<string | null>(null);
+  const presenterScreenStreamIdRef = useRef<string | null>(null);
+  const remotePresenterSocketIdRef = useRef<string | null>(null);
+  const remoteScreenActiveRef = useRef(false);
+  const remoteScreenStreamRef = useRef<MediaStream | null>(null);
   const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
   const makingOfferMapRef = useRef<Map<string, boolean>>(new Map());
   const ignoreOfferMapRef = useRef<Map<string, boolean>>(new Map());
   const iceCandidatesQueueRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const iceRestartCountsRef = useRef<Map<string, number>>(new Map());
+
+  useEffect(() => {
+    if (remoteScreenVideoRef.current && remoteScreenStream) {
+      remoteScreenVideoRef.current.muted = true;
+      remoteScreenVideoRef.current.srcObject = remoteScreenStream;
+      remoteScreenVideoRef.current.play().catch(() => {});
+    }
+  }, [remoteScreenStream]);
+
+  useEffect(() => {
+    if (screenVideoRef.current && screenStreamRef.current && isScreenSharing) {
+      screenVideoRef.current.muted = true;
+      screenVideoRef.current.srcObject = screenStreamRef.current;
+      screenVideoRef.current.play().catch(() => {});
+    }
+  }, [isScreenSharing]);
 
   useEffect(() => {
     showChatRef.current = showChat;
@@ -610,10 +651,31 @@ export function Room() {
       if (typeof data.currentTime === 'number') {
         setCurrentTime(data.currentTime);
       }
-      if (data.activePresenterSocketId) {
-        setRemotePresenterSocketId(data.activePresenterSocketId);
+
+      // Only set remoteScreenActive if there is an active presenter AND that presenter is NOT ME!
+      const isRemotePresenter = Boolean(
+        data.activePresenterSocketId &&
+        data.activePresenterSocketId !== socket.id
+      );
+
+      if (isRemotePresenter) {
+        setRemotePresenterSocketId(data.activePresenterSocketId!);
+        remotePresenterSocketIdRef.current = data.activePresenterSocketId!;
         setRemoteScreenActive(true);
+        remoteScreenActiveRef.current = true;
+      } else {
+        if (data.mode !== "SCREEN_SHARE" || !data.activePresenterSocketId || data.activePresenterSocketId === socket.id) {
+          setRemoteScreenActive(false);
+          remoteScreenActiveRef.current = false;
+          setRemotePresenterSocketId(null);
+          remotePresenterSocketIdRef.current = null;
+          setRemoteScreenStream(null);
+          remoteScreenStreamRef.current = null;
+          presenterScreenTrackIdRef.current = null;
+          presenterScreenStreamIdRef.current = null;
+        }
       }
+
       if (data.activePresenterName) {
         setRemotePresenterName(data.activePresenterName);
       }
@@ -646,7 +708,9 @@ export function Room() {
       setRemoteVideoActive(hasAnyRemoteVideo);
 
       for (const p of updatedParticipants) {
-        if (p.socketId !== socket.id && !peerConnectionsRef.current.has(p.socketId)) {
+        if (p.socketId !== socket.id) {
+          const peer = createPeerConnection(p.socketId);
+          syncRemotePeerStream(p.socketId, peer);
           if (socket.id && socket.id < p.socketId) {
             safeCreateOffer(p.socketId);
           }
@@ -671,7 +735,9 @@ export function Room() {
         },
       ]);
 
-      if (socket.id && user.socketId !== socket.id && !peerConnectionsRef.current.has(user.socketId)) {
+      if (socket.id && user.socketId !== socket.id) {
+        const peer = createPeerConnection(user.socketId);
+        syncRemotePeerStream(user.socketId, peer);
         if (socket.id < user.socketId) {
           safeCreateOffer(user.socketId);
         }
@@ -740,6 +806,15 @@ export function Room() {
 
     socket.on("sync_video", ({ videoUrl }: { videoUrl: string }) => {
       if (videoUrl) {
+        if (isScreenSharing) {
+          stopScreenShare();
+        }
+        setRemoteScreenActive(false);
+        remoteScreenActiveRef.current = false;
+        setRemotePresenterSocketId(null);
+        remotePresenterSocketIdRef.current = null;
+        setRemoteScreenStream(null);
+        remoteScreenStreamRef.current = null;
         setActiveVideoUrl(videoUrl);
         setVideoUrlInput(videoUrl);
         setRoomMode("WATCH");
@@ -827,22 +902,16 @@ export function Room() {
 
         await peer.setRemoteDescription(new RTCSessionDescription(offer));
         await drainIceCandidates(senderSocketId, peer);
+        syncRemotePeerStream(senderSocketId, peer);
 
         if (mediaStreamRef.current) {
           for (const track of mediaStreamRef.current.getTracks()) {
-            const transceivers = peer.getTransceivers();
-            const matchingTransceiver = transceivers.find(t => t.sender && (t.sender.track?.kind === track.kind || (!t.sender.track && t.receiver?.track?.kind === track.kind)));
-            if (matchingTransceiver) {
-              try { matchingTransceiver.direction = "sendrecv"; } catch (e) {}
-              await matchingTransceiver.sender.replaceTrack(track).catch(() => {});
+            const senders = peer.getSenders();
+            const matchingSender = senders.find(s => s.track?.kind === track.kind);
+            if (matchingSender) {
+              await matchingSender.replaceTrack(track).catch(() => {});
             } else {
-              const senders = peer.getSenders();
-              const matchingSender = senders.find(s => s.track?.kind === track.kind || !s.track);
-              if (matchingSender) {
-                await matchingSender.replaceTrack(track).catch(() => {});
-              } else {
-                try { peer.addTrack(track, mediaStreamRef.current!); } catch (e) {}
-              }
+              try { peer.addTrack(track, mediaStreamRef.current!); } catch (e) {}
             }
           }
         }
@@ -865,6 +934,7 @@ export function Room() {
         if (peer && peer.signalingState === "have-local-offer") {
           await peer.setRemoteDescription(new RTCSessionDescription(answer));
           await drainIceCandidates(senderSocketId, peer);
+          syncRemotePeerStream(senderSocketId, peer);
         }
       } catch (err) {
         console.warn("Handled WebRTC answer state transition", err);
@@ -891,14 +961,39 @@ export function Room() {
       }
     });
 
-    socket.on("remote_screen_status", ({ senderSocketId, isSharing }: { senderSocketId: string; isSharing: boolean }) => {
+    socket.on("remote_screen_status", ({ senderSocketId, isSharing, streamId, trackId }: { senderSocketId: string; isSharing: boolean; streamId?: string; trackId?: string }) => {
+      // Ignore if this is from myself — the host is presenting locally, not remotely
+      if (senderSocketId === socket.id) {
+        return;
+      }
+
       setRemoteScreenActive(isSharing);
+      remoteScreenActiveRef.current = isSharing;
       if (isSharing) {
         setRemotePresenterSocketId(senderSocketId);
+        remotePresenterSocketIdRef.current = senderSocketId;
+        if (trackId) presenterScreenTrackIdRef.current = trackId;
+        if (streamId) presenterScreenStreamIdRef.current = streamId;
         setRoomMode("SCREEN_SHARE");
+
+        const peer = peerConnectionsRef.current.get(senderSocketId);
+        if (peer) {
+          syncRemotePeerStream(senderSocketId, peer);
+        }
       } else {
         setRemotePresenterSocketId(null);
+        remotePresenterSocketIdRef.current = null;
+        setRemoteScreenStream(null);
+        remoteScreenStreamRef.current = null;
+        presenterScreenTrackIdRef.current = null;
+        presenterScreenStreamIdRef.current = null;
         setRoomMode("VC");
+
+        // Immediately re-sync camera stream for this peer so their camera resumes in VC mode
+        const peer = peerConnectionsRef.current.get(senderSocketId);
+        if (peer) {
+          syncRemotePeerStream(senderSocketId, peer);
+        }
       }
       const presenter = participants.find(p => p.socketId === senderSocketId);
       if (presenter) {
@@ -916,6 +1011,40 @@ export function Room() {
       setUnreadCount(0);
     };
   }, [roomCode]);
+
+  const syncRemotePeerStream = (targetSocketId: string, peer: RTCPeerConnection) => {
+    try {
+      const receivers = peer.getReceivers();
+      const activeTracks = receivers
+        .map(r => r.track)
+        .filter((t): t is MediaStreamTrack => Boolean(t) && t.readyState !== "ended");
+
+      if (activeTracks.length === 0) return;
+
+      const videoTracks = activeTracks.filter(t => t.kind === "video");
+      const isScreenActive = remoteScreenActiveRef.current && (targetSocketId === remotePresenterSocketIdRef.current || !remotePresenterSocketIdRef.current);
+
+      if (isScreenActive && videoTracks.length > 0) {
+        const screenTrack = videoTracks[videoTracks.length - 1];
+        const screenStream = new MediaStream([screenTrack]);
+        setRemoteScreenStream(screenStream);
+        remoteScreenStreamRef.current = screenStream;
+        if (remoteScreenVideoRef.current) {
+          remoteScreenVideoRef.current.muted = true;
+          remoteScreenVideoRef.current.srcObject = screenStream;
+          remoteScreenVideoRef.current.play().catch(() => {});
+        }
+      }
+
+      setRemoteStreamsMap(prev => {
+        const next = new Map(prev);
+        next.set(targetSocketId, new MediaStream(activeTracks));
+        return next;
+      });
+    } catch (e) {
+      console.warn("Failed to sync remote peer stream", e);
+    }
+  };
 
   const safeCreateOffer = async (targetSocketId: string, options?: RTCOfferOptions) => {
     const peer = createPeerConnection(targetSocketId);
@@ -987,8 +1116,6 @@ export function Room() {
 
       if (localVideoTrack && localStream) {
         peer.addTrack(localVideoTrack, localStream);
-      } else {
-        peer.addTransceiver("video", { direction: "sendrecv" });
       }
     } catch (e) {
       console.warn("Transceiver/Track initialization fallback", e);
@@ -1005,30 +1132,81 @@ export function Room() {
 
     peer.ontrack = (event) => {
       const incomingTrack = event.track;
+      const remoteStream = event.streams && event.streams[0] ? event.streams[0] : new MediaStream([incomingTrack]);
 
-      const updateRemoteStream = () => {
+      if (incomingTrack.kind === "video") {
+        if (remoteScreenActiveRef.current || targetSocketId === remotePresenterSocketIdRef.current) {
+          const screenStream = new MediaStream([incomingTrack]);
+          setRemoteScreenStream(screenStream);
+          remoteScreenStreamRef.current = screenStream;
+          setRemoteScreenActive(true);
+          remoteScreenActiveRef.current = true;
+          setRoomMode("SCREEN_SHARE");
+
+          if (remoteScreenVideoRef.current) {
+            remoteScreenVideoRef.current.muted = true;
+            remoteScreenVideoRef.current.srcObject = screenStream;
+            remoteScreenVideoRef.current.play().catch(() => {});
+          }
+
+          incomingTrack.addEventListener("ended", () => {
+            setRemoteScreenStream(null);
+            remoteScreenStreamRef.current = null;
+            setRemoteScreenActive(false);
+            remoteScreenActiveRef.current = false;
+            setRoomMode("VC");
+          });
+
+          incomingTrack.addEventListener("unmute", () => {
+            if (remoteScreenVideoRef.current) {
+              remoteScreenVideoRef.current.muted = true;
+              remoteScreenVideoRef.current.play().catch(() => {});
+            }
+          });
+        }
+      }
+
+      setRemoteStreamsMap(prev => {
+        const next = new Map(prev);
+        const existing = next.get(targetSocketId);
+        if (existing) {
+          existing.getTracks().forEach(t => {
+            if (t.kind === incomingTrack.kind) {
+              existing.removeTrack(t);
+            }
+          });
+          existing.addTrack(incomingTrack);
+          next.set(targetSocketId, new MediaStream(existing.getTracks()));
+        } else {
+          next.set(targetSocketId, remoteStream);
+        }
+        return next;
+      });
+
+      incomingTrack.addEventListener('unmute', () => {
         setRemoteStreamsMap(prev => {
           const next = new Map(prev);
-          const existing = next.get(targetSocketId);
-          if (event.streams && event.streams[0]) {
-            next.set(targetSocketId, event.streams[0]);
-          } else if (existing) {
-            if (!existing.getTracks().some(t => t.id === incomingTrack.id)) {
-              existing.addTrack(incomingTrack);
-            }
-            next.set(targetSocketId, existing);
-          } else {
-            next.set(targetSocketId, new MediaStream([incomingTrack]));
+          const current = next.get(targetSocketId);
+          if (current) {
+            next.set(targetSocketId, new MediaStream(current.getTracks()));
           }
           return next;
         });
-      };
+      });
 
-      updateRemoteStream();
-      incomingTrack.addEventListener('unmute', updateRemoteStream);
-      incomingTrack.addEventListener('ended', updateRemoteStream);
+      incomingTrack.addEventListener('ended', () => {
+        setRemoteStreamsMap(prev => {
+          const next = new Map(prev);
+          const current = next.get(targetSocketId);
+          if (current) {
+            current.removeTrack(incomingTrack);
+            next.set(targetSocketId, new MediaStream(current.getTracks()));
+          }
+          return next;
+        });
+      });
 
-      if (incomingTrack && incomingTrack.kind === "video") {
+      if (incomingTrack.kind === "video") {
         setRemoteVideoActive(true);
       }
     };
@@ -1065,6 +1243,15 @@ export function Room() {
     e.preventDefault();
     if (videoUrlInput.trim()) {
       const url = videoUrlInput.trim();
+      if (isScreenSharing) {
+        stopScreenShare();
+      }
+      setRemoteScreenActive(false);
+      remoteScreenActiveRef.current = false;
+      setRemotePresenterSocketId(null);
+      remotePresenterSocketIdRef.current = null;
+      setRemoteScreenStream(null);
+      remoteScreenStreamRef.current = null;
       setActiveVideoUrl(url);
       setRoomMode("WATCH");
       const ytId = extractYouTubeId(url);
@@ -1159,20 +1346,15 @@ export function Room() {
         mediaStreamRef.current = updatedStream;
         setLocalStream(updatedStream);
 
-        for (const [targetSocketId, peer] of peerConnectionsRef.current.entries()) {
-          const transceivers = peer.getTransceivers();
-          const videoTransceiver = transceivers.find(t => t.sender && (t.sender.track?.kind === "video" || t.receiver?.track?.kind === "video"));
-          if (videoTransceiver) {
-            try { videoTransceiver.direction = "recvonly"; } catch (e) {}
-            await videoTransceiver.sender.replaceTrack(null);
-          } else {
-            const senders = peer.getSenders();
-            const videoSender = senders.find(s => s.track?.kind === "video");
-            if (videoSender) {
-              await videoSender.replaceTrack(null);
-            }
+        const otherParticipants = participants.filter(p => p.socketId !== currentSocketId);
+        for (const p of otherParticipants) {
+          const peer = createPeerConnection(p.socketId);
+          const senders = peer.getSenders();
+          const videoSender = senders.find(s => s.track?.kind === "video");
+          if (videoSender) {
+            peer.removeTrack(videoSender);
           }
-          await safeCreateOffer(targetSocketId);
+          await safeCreateOffer(p.socketId);
         }
       } else {
         const vStream = await navigator.mediaDevices.getUserMedia({ video: true });
@@ -1188,22 +1370,17 @@ export function Room() {
         mediaStreamRef.current = updatedStream;
         setLocalStream(updatedStream);
 
-        for (const [targetSocketId, peer] of peerConnectionsRef.current.entries()) {
-          const transceivers = peer.getTransceivers();
-          const videoTransceiver = transceivers.find(t => t.sender && (t.sender.track?.kind === "video" || t.receiver?.track?.kind === "video"));
-          if (videoTransceiver && newVideoTrack) {
-            try { videoTransceiver.direction = "sendrecv"; } catch (e) {}
-            await videoTransceiver.sender.replaceTrack(newVideoTrack);
-          } else {
-            const senders = peer.getSenders();
-            const videoSender = senders.find(s => s.track?.kind === "video" || !s.track);
-            if (videoSender && newVideoTrack) {
-              await videoSender.replaceTrack(newVideoTrack);
-            } else if (newVideoTrack) {
-              peer.addTrack(newVideoTrack, updatedStream);
-            }
+        const otherParticipants = participants.filter(p => p.socketId !== currentSocketId);
+        for (const p of otherParticipants) {
+          const peer = createPeerConnection(p.socketId);
+          const senders = peer.getSenders();
+          const videoSender = senders.find(s => s.track?.kind === "video");
+          if (videoSender && newVideoTrack) {
+            await videoSender.replaceTrack(newVideoTrack);
+          } else if (newVideoTrack) {
+            peer.addTrack(newVideoTrack, updatedStream);
           }
-          await safeCreateOffer(targetSocketId);
+          await safeCreateOffer(p.socketId);
         }
       }
 
@@ -1276,27 +1453,52 @@ export function Room() {
           video: { width: 1920, height: 1080, frameRate: 30 },
           audio: true,
         });
+        const videoTrack = stream.getVideoTracks()[0];
+        if (videoTrack) {
+          videoTrack.contentHint = "detail";
+        }
         screenStreamRef.current = stream;
         setIsScreenSharing(true);
         setRoomMode("SCREEN_SHARE");
         showToast("🖥️ Screen sharing started");
 
+        if (screenVideoRef.current) {
+          screenVideoRef.current.muted = true;
+          screenVideoRef.current.srcObject = stream;
+          screenVideoRef.current.play().catch(() => {});
+        }
+
         if (socketRef.current && roomCode) {
-          socketRef.current.emit("broadcast_screen_status", { roomCode, isSharing: true });
+          socketRef.current.emit("broadcast_screen_status", {
+            roomCode,
+            isSharing: true,
+            streamId: stream.id,
+            trackId: videoTrack?.id,
+          });
           socketRef.current.emit("update_media_state", { roomCode, micOn, videoOn, isScreenSharing: true });
         }
 
-        const currentSocketId = socketRef.current?.id;
-        const otherParticipants = participants.filter(p => p.socketId !== currentSocketId);
-        for (const p of otherParticipants) {
-          const peer = createPeerConnection(p.socketId);
-          stream.getTracks().forEach(track => peer.addTrack(track, stream));
-          safeCreateOffer(p.socketId);
-        }
+        const targetSocketIds = new Set<string>();
+        peerConnectionsRef.current.forEach((_, id) => targetSocketIds.add(id));
+        participants.forEach(p => {
+          if (p.socketId && p.socketId !== socketRef.current?.id) {
+            targetSocketIds.add(p.socketId);
+          }
+        });
 
-        stream.getVideoTracks()[0].onended = () => {
-          stopScreenShare();
-        };
+        targetSocketIds.forEach(targetId => {
+          const peer = createPeerConnection(targetId);
+          stream.getTracks().forEach(track => {
+            peer.addTrack(track, stream);
+          });
+          safeCreateOffer(targetId);
+        });
+
+        if (videoTrack) {
+          videoTrack.onended = () => {
+            stopScreenShare();
+          };
+        }
       } catch (err) {
         console.error("Screen share canceled or error", err);
       }
@@ -1305,10 +1507,42 @@ export function Room() {
 
   const stopScreenShare = () => {
     if (screenStreamRef.current) {
-      screenStreamRef.current.getTracks().forEach(track => track.stop());
+      const tracks = screenStreamRef.current.getTracks();
+      const targetSocketIds = new Set<string>();
+      peerConnectionsRef.current.forEach((_, id) => targetSocketIds.add(id));
+      participants.forEach(p => {
+        if (p.socketId && p.socketId !== socketRef.current?.id) {
+          targetSocketIds.add(p.socketId);
+        }
+      });
+
+      targetSocketIds.forEach(targetId => {
+        const peer = peerConnectionsRef.current.get(targetId);
+        if (peer) {
+          const senders = peer.getSenders();
+          tracks.forEach(track => {
+            const sender = senders.find(s => s.track === track);
+            if (sender) {
+              try { peer.removeTrack(sender); } catch (e) {}
+            }
+          });
+          safeCreateOffer(targetId);
+        }
+      });
+      tracks.forEach(track => track.stop());
       screenStreamRef.current = null;
     }
+    if (screenVideoRef.current) {
+      screenVideoRef.current.srcObject = null;
+    }
     setIsScreenSharing(false);
+    setRemoteScreenActive(false);
+    remoteScreenActiveRef.current = false;
+    setRemotePresenterSocketId(null);
+    remotePresenterSocketIdRef.current = null;
+    setRemoteScreenStream(null);
+    remoteScreenStreamRef.current = null;
+    setRoomMode("VC");
     if (socketRef.current && roomCode) {
       socketRef.current.emit("broadcast_screen_status", { roomCode, isSharing: false });
       socketRef.current.emit("update_media_state", { roomCode, micOn, videoOn, isScreenSharing: false });
@@ -1509,7 +1743,7 @@ export function Room() {
               variant="destructive"
               size="sm"
               onClick={handleStopActiveMedia}
-              className="h-8 text-xs font-bold rounded-md gap-1.5 shadow-sm cursor-pointer"
+              className="h-8 text-xs font-bold rounded-md gap-1.5 shadow-sm cursor-pointer bg-rose-600 hover:bg-rose-700 text-white"
             >
               <StopCircle className="w-3.5 h-3.5" />
               <span>Exit {roomMode}</span>
@@ -1591,6 +1825,15 @@ export function Room() {
                     key={sample.id}
                     type="button"
                     onClick={() => {
+                      if (isScreenSharing) {
+                        stopScreenShare();
+                      }
+                      setRemoteScreenActive(false);
+                      remoteScreenActiveRef.current = false;
+                      setRemotePresenterSocketId(null);
+                      remotePresenterSocketIdRef.current = null;
+                      setRemoteScreenStream(null);
+                      remoteScreenStreamRef.current = null;
                       setActiveVideoUrl(sample.url);
                       setVideoUrlInput(sample.url);
                       setRoomMode("WATCH");
@@ -1760,13 +2003,112 @@ export function Room() {
                 onExitGame={handleStopActiveMedia}
                 onCreateGame={handleCreateGame}
               />
+            ) : (roomMode === "WATCH" || Boolean(activeYtId) || Boolean(activeVideoUrl)) ? (
+              activeYtId ? (
+                /* STAGE MODE 4A: YOUTUBE SYNCHRONIZED PLAYER */
+                <div className="relative w-full h-full flex flex-col items-center justify-center bg-black rounded-lg overflow-hidden group">
+                  <div ref={ytContainerRef} className="w-full h-full max-h-[62vh] rounded-lg" />
+                  <button
+                    type="button"
+                    onClick={handleStopActiveMedia}
+                    className="absolute top-3 right-3 bg-black/80 hover:bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-md flex items-center gap-1 z-20 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" /> Stop Video
+                  </button>
+                  <div className="absolute bottom-2 left-3 bg-black/80 backdrop-blur-md px-3 py-1 rounded-md text-xs font-bold text-white flex items-center gap-2 z-10">
+                    <button
+                      type="button"
+                      onClick={handleTogglePlayPause}
+                      className="p-1.5 rounded-full bg-[hsl(var(--accent))] text-white hover:scale-105 transition-transform cursor-pointer"
+                    >
+                      {isPlaying ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current ml-0.5" />}
+                    </button>
+                    <span>{isPlaying ? 'Playing YouTube Stream' : 'YouTube Stream Paused'}</span>
+                  </div>
+                </div>
+              ) : (
+                /* STAGE MODE 4B: HTML5 SYNCHRONIZED PLAYER */
+                <div className="relative w-full h-full flex flex-col items-center justify-center bg-black rounded-lg overflow-hidden group">
+                  <video
+                    ref={syncPlayerRef}
+                    src={activeVideoUrl}
+                    onTimeUpdate={() => {
+                      if (syncPlayerRef.current) {
+                        setCurrentTime(syncPlayerRef.current.currentTime);
+                      }
+                    }}
+                    onLoadedMetadata={() => {
+                      if (syncPlayerRef.current) {
+                        setDuration(syncPlayerRef.current.duration);
+                      }
+                    }}
+                    onPlay={() => {
+                      if (!isRemoteActionRef.current) {
+                        setIsPlaying(true);
+                        if (socketRef.current && roomCode) {
+                          socketRef.current.emit("sync_player_action", { roomCode, action: 'play', currentTime: syncPlayerRef.current?.currentTime });
+                        }
+                      }
+                    }}
+                    onPause={() => {
+                      if (!isRemoteActionRef.current) {
+                        setIsPlaying(false);
+                        if (socketRef.current && roomCode) {
+                          socketRef.current.emit("sync_player_action", { roomCode, action: 'pause', currentTime: syncPlayerRef.current?.currentTime });
+                        }
+                      }
+                    }}
+                    className="w-full h-full max-h-[62vh] object-contain"
+                  />
+
+                  <button
+                    type="button"
+                    onClick={handleStopActiveMedia}
+                    className="absolute top-3 right-3 bg-black/80 hover:bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-md flex items-center gap-1 z-20 cursor-pointer"
+                  >
+                    <X className="w-3.5 h-3.5" /> Stop Video
+                  </button>
+
+                  <div className="absolute bottom-0 inset-x-0 p-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex items-center gap-3 text-white transition-opacity duration-200">
+                    <button
+                      type="button"
+                      onClick={handleTogglePlayPause}
+                      className="p-2 rounded-full bg-[hsl(var(--accent))] text-white hover:scale-110 transition-transform cursor-pointer"
+                    >
+                      {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
+                    </button>
+
+                    <span className="text-xs font-mono font-bold text-gray-300">
+                      {formatTime(currentTime)} / {formatTime(duration)}
+                    </span>
+
+                    <input
+                      type="range"
+                      min={0}
+                      max={duration || 100}
+                      step={0.1}
+                      value={currentTime}
+                      onChange={handleSeek}
+                      className="flex-1 h-1.5 bg-neutral-700 rounded-lg appearance-none cursor-pointer accent-[hsl(var(--accent))]"
+                    />
+                  </div>
+                </div>
+              )
             ) : isScreenSharing ? (
               /* STAGE MODE 2: LOCAL SCREEN SHARE STAGE */
               <div className="relative w-full h-full flex items-center justify-center">
                 <video
-                  ref={screenVideoRef}
+                  ref={(el) => {
+                    screenVideoRef.current = el;
+                    if (el && screenStreamRef.current && el.srcObject !== screenStreamRef.current) {
+                      el.muted = true;
+                      el.srcObject = screenStreamRef.current;
+                      el.play().catch(() => {});
+                    }
+                  }}
                   autoPlay
                   playsInline
+                  muted={true}
                   className="w-full h-full max-h-[65vh] object-contain rounded-lg"
                 />
                 <div className="absolute top-3 left-3 bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1.5 shadow">
@@ -1781,115 +2123,39 @@ export function Room() {
                   <X className="w-3.5 h-3.5" /> Stop Sharing
                 </button>
               </div>
-            ) : remoteScreenActive ? (
+            ) : (remoteScreenActive && remotePresenterSocketId && remotePresenterSocketId !== currentSocketId) ? (
               /* STAGE MODE 3: REMOTE SCREEN SHARE STAGE */
               <div className="relative w-full h-full flex items-center justify-center">
                 <video
                   ref={(el) => {
-                    const stream = remotePresenterSocketId
-                      ? remoteStreamsMap.get(remotePresenterSocketId)
-                      : Array.from(remoteStreamsMap.values())[0] || null;
-                    if (el && stream && el.srcObject !== stream) {
-                      el.srcObject = stream;
-                      el.play().catch(e => console.error("Remote screen error", e));
+                    remoteScreenVideoRef.current = el;
+                    if (el) {
+                      el.muted = true;
+                      const s = remoteScreenStream || remoteScreenStreamRef.current || (remotePresenterSocketId ? remoteStreamsMap.get(remotePresenterSocketId) : null) || Array.from(remoteStreamsMap.values())[0] || null;
+                      if (s && el.srcObject !== s) {
+                        el.srcObject = s;
+                        el.play().catch(() => {});
+                      }
                     }
                   }}
                   autoPlay
                   playsInline
-                  className="w-full h-full max-h-[65vh] object-contain rounded-lg"
+                  muted={true}
+                  onLoadedMetadata={(e) => {
+                    const v = e.currentTarget;
+                    v.muted = true;
+                    v.play().catch(() => {});
+                  }}
+                  onCanPlay={(e) => {
+                    const v = e.currentTarget;
+                    v.muted = true;
+                    v.play().catch(() => {});
+                  }}
+                  className="w-full h-full max-h-[65vh] object-contain rounded-lg bg-black"
                 />
                 <div className="absolute top-3 left-3 bg-[hsl(var(--accent))] text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1.5 shadow">
                   <Tv className="w-3.5 h-3.5" />
                   <span>Viewing {remotePresenterName}&apos;s Live Screen</span>
-                </div>
-              </div>
-            ) : activeYtId ? (
-              /* STAGE MODE 4A: YOUTUBE SYNCHRONIZED PLAYER */
-              <div className="relative w-full h-full flex flex-col items-center justify-center bg-black rounded-lg overflow-hidden group">
-                <div ref={ytContainerRef} className="w-full h-full max-h-[62vh] rounded-lg" />
-                <button
-                  type="button"
-                  onClick={handleStopActiveMedia}
-                  className="absolute top-3 right-3 bg-black/80 hover:bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-md flex items-center gap-1 z-20 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" /> Stop Video
-                </button>
-                <div className="absolute bottom-2 left-3 bg-black/80 backdrop-blur-md px-3 py-1 rounded-md text-xs font-bold text-white flex items-center gap-2 z-10">
-                  <button
-                    type="button"
-                    onClick={handleTogglePlayPause}
-                    className="p-1.5 rounded-full bg-[hsl(var(--accent))] text-white hover:scale-105 transition-transform cursor-pointer"
-                  >
-                    {isPlaying ? <Pause className="w-3.5 h-3.5 fill-current" /> : <Play className="w-3.5 h-3.5 fill-current ml-0.5" />}
-                  </button>
-                  <span>{isPlaying ? 'Playing YouTube Stream' : 'YouTube Stream Paused'}</span>
-                </div>
-              </div>
-            ) : activeVideoUrl ? (
-              /* STAGE MODE 4B: HTML5 SYNCHRONIZED PLAYER */
-              <div className="relative w-full h-full flex flex-col items-center justify-center bg-black rounded-lg overflow-hidden group">
-                <video
-                  ref={syncPlayerRef}
-                  src={activeVideoUrl}
-                  onTimeUpdate={() => {
-                    if (syncPlayerRef.current) {
-                      setCurrentTime(syncPlayerRef.current.currentTime);
-                    }
-                  }}
-                  onLoadedMetadata={() => {
-                    if (syncPlayerRef.current) {
-                      setDuration(syncPlayerRef.current.duration);
-                    }
-                  }}
-                  onPlay={() => {
-                    if (!isRemoteActionRef.current) {
-                      setIsPlaying(true);
-                      if (socketRef.current && roomCode) {
-                        socketRef.current.emit("sync_player_action", { roomCode, action: 'play', currentTime: syncPlayerRef.current?.currentTime });
-                      }
-                    }
-                  }}
-                  onPause={() => {
-                    if (!isRemoteActionRef.current) {
-                      setIsPlaying(false);
-                      if (socketRef.current && roomCode) {
-                        socketRef.current.emit("sync_player_action", { roomCode, action: 'pause', currentTime: syncPlayerRef.current?.currentTime });
-                      }
-                    }
-                  }}
-                  className="w-full h-full max-h-[62vh] object-contain"
-                />
-
-                <button
-                  type="button"
-                  onClick={handleStopActiveMedia}
-                  className="absolute top-3 right-3 bg-black/80 hover:bg-red-600 text-white text-xs font-bold px-3 py-1 rounded-md flex items-center gap-1 z-20 cursor-pointer"
-                >
-                  <X className="w-3.5 h-3.5" /> Stop Video
-                </button>
-
-                <div className="absolute bottom-0 inset-x-0 p-3 bg-gradient-to-t from-black/90 via-black/50 to-transparent flex items-center gap-3 text-white transition-opacity duration-200">
-                  <button
-                    type="button"
-                    onClick={handleTogglePlayPause}
-                    className="p-2 rounded-full bg-[hsl(var(--accent))] text-white hover:scale-110 transition-transform cursor-pointer"
-                  >
-                    {isPlaying ? <Pause className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current ml-0.5" />}
-                  </button>
-
-                  <span className="text-xs font-mono font-bold text-gray-300">
-                    {formatTime(currentTime)} / {formatTime(duration)}
-                  </span>
-
-                  <input
-                    type="range"
-                    min={0}
-                    max={duration || 100}
-                    step={0.1}
-                    value={currentTime}
-                    onChange={handleSeek}
-                    className="flex-1 h-1.5 bg-neutral-700 rounded-lg appearance-none cursor-pointer accent-[hsl(var(--accent))]"
-                  />
                 </div>
               </div>
             ) : (

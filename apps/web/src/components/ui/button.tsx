@@ -14,7 +14,7 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default: "bg-accent text-accent-foreground hover:bg-accent-hover",
-        destructive: "bg-danger text-white hover:bg-danger/90",
+        destructive: "bg-rose-600 text-white hover:bg-rose-700 shadow-xs",
         outline: "border border-border-strong bg-surface text-text hover:bg-surface-sunken",
         secondary: "bg-surface-elevated text-text hover:bg-surface-sunken",
         ghost: "hover:bg-surface-sunken",

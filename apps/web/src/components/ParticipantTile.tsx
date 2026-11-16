@@ -44,32 +44,63 @@ export function ParticipantTile({
       return;
     }
 
+    // Force muted property to guarantee browser autoplay policy is satisfied
+    videoEl.muted = true;
+
     if (videoEl.srcObject !== stream) {
       videoEl.srcObject = stream;
     }
     videoEl.play().catch(() => {});
 
-    const handleReady = () => {
-      if (videoEl.videoWidth > 0) {
+    const checkReady = () => {
+      if ((videoEl.videoWidth > 0 && videoEl.videoHeight > 0) || videoEl.currentTime > 0) {
         setIsVideoPlaying(true);
       }
     };
 
-    videoEl.addEventListener("playing", handleReady);
-    videoEl.addEventListener("loadeddata", handleReady);
-    videoEl.addEventListener("timeupdate", handleReady);
+    checkReady();
+
+    videoEl.addEventListener("playing", checkReady);
+    videoEl.addEventListener("loadeddata", checkReady);
+    videoEl.addEventListener("timeupdate", checkReady);
+    videoEl.addEventListener("resize", checkReady);
 
     const videoTracks = stream.getVideoTracks();
     const handleUnmute = () => {
+      videoEl.muted = true;
       videoEl.play().catch(() => {});
+      checkReady();
+      setTimeout(checkReady, 100);
+      setTimeout(checkReady, 300);
     };
-    videoTracks.forEach(t => t.addEventListener("unmute", handleUnmute));
+    const handleEnded = () => {
+      setIsVideoPlaying(false);
+    };
+
+    videoTracks.forEach(t => {
+      t.addEventListener("unmute", handleUnmute);
+      t.addEventListener("ended", handleEnded);
+    });
+
+    // Fallback polling interval to catch dimension change if events fire early
+    const interval = setInterval(() => {
+      if ((videoEl.videoWidth > 0 && videoEl.videoHeight > 0) || videoEl.currentTime > 0) {
+        setIsVideoPlaying(true);
+      } else if (videoEl.paused) {
+        videoEl.play().catch(() => {});
+      }
+    }, 200);
 
     return () => {
-      videoEl.removeEventListener("playing", handleReady);
-      videoEl.removeEventListener("loadeddata", handleReady);
-      videoEl.removeEventListener("timeupdate", handleReady);
-      videoTracks.forEach(t => t.removeEventListener("unmute", handleUnmute));
+      clearInterval(interval);
+      videoEl.removeEventListener("playing", checkReady);
+      videoEl.removeEventListener("loadeddata", checkReady);
+      videoEl.removeEventListener("timeupdate", checkReady);
+      videoEl.removeEventListener("resize", checkReady);
+      videoTracks.forEach(t => {
+        t.removeEventListener("unmute", handleUnmute);
+        t.removeEventListener("ended", handleEnded);
+      });
     };
   }, [stream, hasVideoTrack, videoOn]);
 
@@ -115,18 +146,34 @@ export function ParticipantTile({
       {/* 2. Top Video Layer: Seamlessly overlays avatar once video frames are actively playing */}
       {hasVideoTrack && stream && (
         <video
-          ref={videoRef}
+          ref={(el) => {
+            videoRef.current = el;
+            if (el && stream && hasVideoTrack) {
+              el.muted = true;
+              if (el.srcObject !== stream) {
+                el.srcObject = stream;
+              }
+              el.play().catch(() => {});
+            }
+          }}
           autoPlay
           playsInline
           muted={true}
           onLoadedMetadata={(e) => {
+            e.currentTarget.muted = true;
             e.currentTarget.play().catch(() => {});
+            setIsVideoPlaying(true);
           }}
           onCanPlay={(e) => {
+            e.currentTarget.muted = true;
             e.currentTarget.play().catch(() => {});
+            setIsVideoPlaying(true);
           }}
-          className={`absolute inset-0 w-full h-full object-cover bg-black transition-opacity duration-300 ${
-            isVideoPlaying ? "opacity-100 z-[1]" : "opacity-0 pointer-events-none"
+          onPlaying={() => {
+            setIsVideoPlaying(true);
+          }}
+          className={`absolute inset-0 w-full h-full object-cover bg-black z-[1] transition-opacity duration-300 ${
+            isVideoPlaying ? "opacity-100" : "opacity-0 pointer-events-none"
           } ${isLocal ? "transform -scale-x-100" : ""}`}
         />
       )}
