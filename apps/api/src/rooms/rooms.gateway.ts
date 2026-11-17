@@ -131,6 +131,35 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     private readonly roomsService: RoomsService,
   ) {}
 
+  afterInit() {
+    this.roomsService.setLiveStateProvider({
+      getMetrics: () => ({
+        activeUsers: Array.from(this.roomParticipants.values()).reduce((sum, m) => sum + m.size, 0),
+        connectedSockets: this.server?.sockets?.sockets?.size ?? (this.server?.engine?.clientsCount || 0),
+        activeRooms: Array.from(this.roomParticipants.entries()).filter(([_, m]) => m.size > 0).length,
+      }),
+      getRoomParticipants: (code: string) => {
+        const map = this.roomParticipants.get(code.toUpperCase());
+        return map ? Array.from(map.values()) : [];
+      },
+      getAllActiveRooms: () => {
+        const list: Array<{ code: string; participants: any[]; mode: string; activePresenter?: string }> = [];
+        for (const [code, pMap] of this.roomParticipants.entries()) {
+          if (pMap.size > 0) {
+            const state = this.roomStates.get(code);
+            list.push({
+              code,
+              participants: Array.from(pMap.values()),
+              mode: state?.mode || 'VC',
+              activePresenter: state?.activePresenterName,
+            });
+          }
+        }
+        return list;
+      },
+    });
+  }
+
   async handleConnection(client: Socket) {
     const rawToken = client.handshake.auth?.token || client.handshake.headers?.authorization;
     if (rawToken) {
@@ -576,6 +605,8 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       senderSocketId: client.id,
       offer: data.offer,
       isScreenShare: isScreen,
+      screenTrackId: typeof (data as any)?.screenTrackId === 'string' ? this.sanitizeString((data as any).screenTrackId, 100) : undefined,
+      screenStreamId: typeof (data as any)?.screenStreamId === 'string' ? this.sanitizeString((data as any).screenStreamId, 100) : undefined,
     });
   }
 

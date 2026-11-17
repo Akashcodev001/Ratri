@@ -220,13 +220,60 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
     return res.modifiedCount;
   }
 
+  private liveStateProvider?: {
+    getMetrics: () => { activeUsers: number; connectedSockets: number; activeRooms: number };
+    getRoomParticipants: (code: string) => any[];
+    getAllActiveRooms: () => Array<{ code: string; participants: any[]; mode: string; activePresenter?: string }>;
+  };
+
+  setLiveStateProvider(provider: {
+    getMetrics: () => { activeUsers: number; connectedSockets: number; activeRooms: number };
+    getRoomParticipants: (code: string) => any[];
+    getAllActiveRooms: () => Array<{ code: string; participants: any[]; mode: string; activePresenter?: string }>;
+  }) {
+    this.liveStateProvider = provider;
+  }
+
+  getLiveMetrics(): { activeUsers: number; connectedSockets: number; activeRooms: number } {
+    if (this.liveStateProvider) {
+      return this.liveStateProvider.getMetrics();
+    }
+    return { activeUsers: 0, connectedSockets: 0, activeRooms: 0 };
+  }
+
+  getLiveParticipants(code: string): any[] {
+    if (this.liveStateProvider) {
+      return this.liveStateProvider.getRoomParticipants(code);
+    }
+    return [];
+  }
+
+  getAllActiveRooms() {
+    if (this.liveStateProvider) {
+      return this.liveStateProvider.getAllActiveRooms();
+    }
+    return [];
+  }
+
   async listRooms(limit = 50, page = 1) {
     const skip = (page - 1) * limit;
     const [rooms, total] = await Promise.all([
       this.roomModel.find().sort({ createdAt: -1 }).skip(skip).limit(limit).lean(),
       this.roomModel.countDocuments(),
     ]);
-    return { rooms, total };
+
+    const enriched = rooms.map(room => {
+      const liveParticipants = this.getLiveParticipants(room.roomCode);
+      const isLive = liveParticipants.length > 0;
+      return {
+        ...room,
+        currentParticipants: liveParticipants.length,
+        participantsList: liveParticipants,
+        status: isLive ? 'ACTIVE' : room.status,
+      };
+    });
+
+    return { rooms: enriched, total };
   }
 
   async deactivateRoomByAdmin(roomCode: string, reason = 'Terminated by administrator') {

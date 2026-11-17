@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, PipelineStage } from 'mongoose';
 import * as crypto from 'crypto';
@@ -11,6 +11,7 @@ import {
   EngagementMetrics,
 } from '@ratri/types';
 import { SystemMonitoringService } from './system-monitoring.service';
+import { RoomsService } from '../../rooms/rooms.service';
 
 @Injectable()
 export class AnalyticsService {
@@ -20,6 +21,7 @@ export class AnalyticsService {
   constructor(
     @InjectModel(AnalyticsEvent.name) private eventModel: Model<AnalyticsEventDocument>,
     private monitoringService: SystemMonitoringService,
+    @Optional() private roomsService?: RoomsService,
   ) {}
 
   registerLiveMetricsGetter(getter: () => { activeUsers: number; connectedSockets: number; activeRooms: number }) {
@@ -82,9 +84,11 @@ export class AnalyticsService {
       this.monitoringService.getHealthMetrics(),
     ]);
 
-    const live = this.liveMetricsGetter
-      ? this.liveMetricsGetter()
-      : { activeUsers: 0, connectedSockets: 0, activeRooms: 0 };
+    const live = this.roomsService
+      ? this.roomsService.getLiveMetrics()
+      : (this.liveMetricsGetter
+        ? this.liveMetricsGetter()
+        : { activeUsers: 0, connectedSockets: 0, activeRooms: 0 });
 
     return {
       activeUsers: live.activeUsers,
