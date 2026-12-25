@@ -90,3 +90,31 @@ docs/*
 !**/README.md
 # Generated local audit reports
 SEO_DEPLOYMENT_REPORT.md
+
+# Local agent/skill configs
+.agents/
+
+# Raw 3D source files (do not push large Blender/source exports)
+modelss/
+*.blend
+*.blend1
+*.dae
+*.stl
+*.obj
+*.mtl
+
+# Unused/removed 3D models, superseded previews & assets
+apps/web/public/models/male-casual.glb
+apps/web/public/models/female-casual.glb
+apps/web/public/models/custom/BreathingIdle.fbx
+apps/web/public/models/custom/metalic.png
+apps/web/src/assets/ratri-3d-male.jpg
+apps/web/src/assets/ratri-3d-female.jpg
+apps/web/src/assets/ratri-human-tablet.jpg
+apps/web/src/components/hero/RatriCharacter3D.tsx
+
+# Local scratch/load-test outputs
+tmp/
+*.tmp
+screenshots/
+k6-results*.json

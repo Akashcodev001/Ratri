@@ -376,7 +376,7 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       socketId: client.id,
       name: participantName,
       isHost,
-      micOn: !isChill,
+      micOn: false,
       videoOn: false,
       isScreenSharing: false,
     };

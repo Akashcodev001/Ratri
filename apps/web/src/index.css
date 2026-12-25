@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @layer base {
   :root {
@@ -37,6 +38,11 @@
     --accent-hover: 350 100% 65%;
     --accent-foreground: 0 0% 100%;
   }
+
+  :root {
+    --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  }
 }
 
 @layer base {
@@ -46,6 +52,15 @@
   
   html {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
   }
 
   h1, h2, h3, h4, h5, h6, .font-display {
@@ -182,5 +197,37 @@ div::-webkit-scrollbar {
 html, body, *, .no-scrollbar {
   -ms-overflow-style: none !important;
   scrollbar-width: none !important;
+}
+
+/* Reduced-motion safety: ensure GSAP ScrollTrigger reveal targets remain immediately visible */
+/* Subtle GPU-only ambient atmosphere framing the room participant grid */
+@keyframes room-ambient-drift {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(2%, -2%, 0) scale(1.06);
+    opacity: 0.92;
+  }
+}
+
+.room-ambient-layer {
+  animation: room-ambient-drift 18s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .room-ambient-layer {
+    animation: none !important;
+    transform: none !important;
+  }
+  [data-reveal],
+  [data-reveal-media],
+  [data-reveal-line],
+  [data-journey-progress] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
 }
 
