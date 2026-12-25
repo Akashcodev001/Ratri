@@ -5,6 +5,7 @@ import { RoomsService } from './rooms.service';
 import { Room, RoomSchema } from './schemas/room.schema';
 import { Message, MessageSchema } from './schemas/message.schema';
 import { AuthModule } from '../auth/auth.module';
+import { MediaModule } from '../media/media.module';
 
 import { RoomsGateway } from './rooms.gateway';
 
@@ -14,7 +15,8 @@ import { RoomsGateway } from './rooms.gateway';
       { name: Room.name, schema: RoomSchema },
       { name: Message.name, schema: MessageSchema },
     ]),
-    AuthModule
+    AuthModule,
+    MediaModule,
   ],
   controllers: [RoomsController],
   providers: [RoomsService, RoomsGateway],

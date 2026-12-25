@@ -4,16 +4,10 @@ node_modules/
 
 # Environment Variables & Secrets (Prevent API Key / Secret Leaks)
 .env
-.env.local
-.env.development
-.env.development.local
-.env.test
-.env.test.local
-.env.production
-.env.production.local
-.env.staging
 .env.*
 !.env.example
+*.env
+*.env.*
 *.pem
 *.key
 *.crt
@@ -32,6 +26,11 @@ id_rsa*
 .netrc
 credentials.json
 secrets.json
+auth.json
+*.id_rsa
+*.rsa
+*_key
+*_rsa
 
 # Build & Compilation Outputs
 dist/

@@ -8,12 +8,13 @@ import { AppService } from './app.service';
 import { RoomsModule } from './rooms/rooms.module';
 import { AuthModule } from './auth/auth.module';
 import { AdminModule } from './admin/admin.module';
+import { MediaModule } from './media/media.module';
 
 @Module({
   imports: [
     ConfigModule.forRoot({
       isGlobal: true,
-      envFilePath: '../../.env', // Root level .env
+      envFilePath: ['.env', '../../.env', '../.env', 'apps/api/.env'],
     }),
     ThrottlerModule.forRoot([{
       ttl: 60000,
@@ -34,6 +35,7 @@ import { AdminModule } from './admin/admin.module';
     AuthModule,
     RoomsModule,
     AdminModule,
+    MediaModule,
   ],
   controllers: [AppController],
   providers: [

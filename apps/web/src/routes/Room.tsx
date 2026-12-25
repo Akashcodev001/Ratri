@@ -33,9 +33,11 @@ import {
   Pin,
   Radio,
   Zap,
+  AlertTriangle,
 } from "lucide-react";
 import { io, Socket } from "socket.io-client";
-import { api } from "../services/api";
+import { api, type MediaSessionCredentials } from "../services/api";
+import { SFUMediaClient } from "../services/media/SFUMediaClient";
 
 declare global {
   interface Window {
@@ -67,27 +69,12 @@ interface DraggablePipProps {
   style?: React.CSSProperties;
 }
 
-const ICE_SERVERS: RTCConfiguration = {
+// Production-Grade Dynamic ICE Configuration (defaults to Google STUN, hydrated dynamically via Backend Media Session)
+const DYNAMIC_ICE_CONFIG: RTCConfiguration = {
   iceServers: [
     { urls: "stun:stun.l.google.com:19302" },
     { urls: "stun:stun1.l.google.com:19302" },
     { urls: "stun:stun2.l.google.com:19302" },
-    { urls: "stun:openrelay.metered.ca:80" },
-    {
-      urls: "turn:openrelay.metered.ca:80",
-      username: "openrelayproject@gmail.com",
-      credential: "openrelayproject",
-    },
-    {
-      urls: "turn:openrelay.metered.ca:443",
-      username: "openrelayproject@gmail.com",
-      credential: "openrelayproject",
-    },
-    {
-      urls: "turns:openrelay.metered.ca:443?transport=tcp",
-      username: "openrelayproject@gmail.com",
-      credential: "openrelayproject",
-    },
   ],
   iceCandidatePoolSize: 10,
 };
@@ -237,6 +224,7 @@ export function Room() {
 
   const [remotePresenterSocketId, setRemotePresenterSocketId] = useState<string | null>(null);
   const [remoteScreenStream, setRemoteScreenStream] = useState<MediaStream | null>(null);
+  const [screenConnectionStatus, setScreenConnectionStatus] = useState<"idle" | "connecting" | "connected" | "ended" | "unavailable">("idle");
 
   // Video Sync State
   const [videoUrlInput, setVideoUrlInput] = useState("");
@@ -314,8 +302,10 @@ export function Room() {
   const remoteScreenVideoRef = useRef<HTMLVideoElement | null>(null);
   const presenterScreenTrackIdRef = useRef<string | null>(null);
   const presenterScreenStreamIdRef = useRef<string | null>(null);
+  const presenterScreenMidRef = useRef<string | null>(null);
   const remotePresenterSocketIdRef = useRef<string | null>(null);
   const remoteScreenActiveRef = useRef(false);
+  const isScreenSharingRef = useRef(false);
   const remoteScreenStreamRef = useRef<MediaStream | null>(null);
   const remoteStreamsMapRef = useRef<Map<string, MediaStream>>(new Map());
   const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
@@ -323,11 +313,17 @@ export function Room() {
   const ignoreOfferMapRef = useRef<Map<string, boolean>>(new Map());
   const iceCandidatesQueueRef = useRef<Map<string, RTCIceCandidateInit[]>>(new Map());
   const iceRestartCountsRef = useRef<Map<string, number>>(new Map());
+  const cameraSenderMapRef = useRef<Map<string, RTCRtpSender>>(new Map());
+  const screenSenderMapRef = useRef<Map<string, RTCRtpSender>>(new Map());
+  const sfuClientRef = useRef<SFUMediaClient | null>(null);
+  const mediaSessionRef = useRef<MediaSessionCredentials | null>(null);
 
   useEffect(() => {
     if (remoteScreenVideoRef.current && remoteScreenStream) {
       remoteScreenVideoRef.current.muted = true;
-      remoteScreenVideoRef.current.srcObject = remoteScreenStream;
+      if (remoteScreenVideoRef.current.srcObject !== remoteScreenStream) {
+        remoteScreenVideoRef.current.srcObject = remoteScreenStream;
+      }
       remoteScreenVideoRef.current.play().catch(() => {});
     }
   }, [remoteScreenStream]);
@@ -346,6 +342,60 @@ export function Room() {
       setUnreadCount(0);
     }
   }, [showChat]);
+
+  // WebRTC Diagnostics Inspection Helper
+  const collectWebRtcDiagnostics = async (targetSocketId?: string) => {
+    const targets = targetSocketId ? [targetSocketId] : Array.from(peerConnectionsRef.current.keys());
+    const diagnosticReports: Record<string, any> = {};
+
+    for (const id of targets) {
+      const peer = peerConnectionsRef.current.get(id);
+      if (!peer) continue;
+      try {
+        const stats = await peer.getStats();
+        const report: { outboundVideo: any[]; inboundVideo: any[] } = {
+          outboundVideo: [],
+          inboundVideo: [],
+        };
+        stats.forEach((item: any) => {
+          if (item.type === "outbound-rtp" && item.kind === "video") {
+            report.outboundVideo.push({
+              id: item.id,
+              bytesSent: item.bytesSent,
+              framesEncoded: item.framesEncoded,
+              framesSent: item.framesSent,
+              frameWidth: item.frameWidth,
+              frameHeight: item.frameHeight,
+              framesPerSecond: item.framesPerSecond,
+              trackId: item.trackId,
+            });
+          } else if (item.type === "inbound-rtp" && item.kind === "video") {
+            report.inboundVideo.push({
+              id: item.id,
+              bytesReceived: item.bytesReceived,
+              framesReceived: item.framesReceived,
+              framesDecoded: item.framesDecoded,
+              frameWidth: item.frameWidth,
+              frameHeight: item.frameHeight,
+              framesPerSecond: item.framesPerSecond,
+              packetsLost: item.packetsLost,
+              jitter: item.jitter,
+              trackId: item.trackId,
+            });
+          }
+        });
+        diagnosticReports[id] = report;
+      } catch (e) {
+        console.warn(`[WebRTC Stats] Failed to query stats for ${id}`, e);
+      }
+    }
+    console.log("[WebRTC ScreenShare Diagnostics]", diagnosticReports);
+    return diagnosticReports;
+  };
+
+  useEffect(() => {
+    (window as any).__collectWebRtcDiagnostics = collectWebRtcDiagnostics;
+  }, []);
 
   // Intelligent chat auto-scrolling
   useEffect(() => {
@@ -453,7 +503,13 @@ export function Room() {
         try {
           const vStream = await navigator.mediaDevices.getUserMedia({ video: true });
           const vTrack = vStream.getVideoTracks()[0];
-          if (vTrack) stream.addTrack(vTrack);
+          if (vTrack) {
+            const nextTracks = [...stream.getTracks().filter(t => t.kind !== "video"), vTrack];
+            const newStream = new MediaStream(nextTracks);
+            mediaStreamRef.current = newStream;
+            setLocalStream(newStream);
+            return newStream;
+          }
         } catch (e) {
           console.error("Failed to add video track", e);
         }
@@ -578,21 +634,99 @@ export function Room() {
     if (!roomCode) return;
     const code = roomCode.toUpperCase();
     const socket = io(getSocketUrl(), {
-      transports: ["websocket", "polling"],
+      transports: ["polling", "websocket"],
       reconnection: true,
       reconnectionAttempts: 10,
       reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
       autoConnect: true,
     });
     socketRef.current = socket;
 
+    socket.on("connect", () => {
+      if (import.meta.env.DEV) {
+        console.log(`[Socket.IO] Connected: id=${socket.id}, transport=${(socket.io.engine as any)?.transport?.name}`);
+      }
+      emitJoinRoom();
+    });
+
+    socket.io.on("reconnect_attempt", (attempt) => {
+      if (import.meta.env.DEV) {
+        console.log(`[Socket.IO] Reconnect attempt #${attempt}`);
+      }
+    });
+
+    socket.io.on("reconnect", (attempt) => {
+      if (import.meta.env.DEV) {
+        console.log(`[Socket.IO] Reconnected after ${attempt} attempt(s)`);
+      }
+    });
+
     socket.on("connect_error", (err) => {
-      console.warn("Socket connection warning:", err.message);
+      if (import.meta.env.DEV) {
+        console.warn("[Socket.IO] Connection error:", err.message);
+      }
+    });
+
+    socket.on("disconnect", (reason) => {
+      if (import.meta.env.DEV) {
+        console.log(`[Socket.IO] Disconnected: reason=${reason}`);
+      }
     });
 
     const emitJoinRoom = () => {
       const memberId = getRoomMemberId(code);
       const savedName = getRoomSavedName(code) || urlName || undefined;
+
+      // Hydrate backend media session (SFU LiveKit or production Coturn ICE)
+      api.getMediaToken(code, memberId, savedName || 'Participant').then((cred) => {
+        mediaSessionRef.current = cred;
+        if (cred.iceServers && cred.iceServers.length > 0) {
+          DYNAMIC_ICE_CONFIG.iceServers = cred.iceServers as any;
+        }
+        if (cred.mode === 'SFU' && cred.livekitUrl && cred.livekitToken) {
+          const sfu = new SFUMediaClient({
+            onRemoteStreamsUpdated: (map) => {
+              setRemoteStreamsMap(map);
+              remoteStreamsMapRef.current = map;
+            },
+            onActiveSpeakersChanged: (speakerIds) => {
+              setSpeakingSocketIds(speakerIds);
+            },
+            onConnectionStatusChanged: (status) => {
+              if (import.meta.env.DEV) console.log('[LiveKit SFU Status]', status);
+            },
+            onRemoteScreenShare: (track, presenterId) => {
+              if (track) {
+                const s = new MediaStream([track]);
+                setRemoteScreenStream(s);
+                remoteScreenStreamRef.current = s;
+                setRemotePresenterSocketId(presenterId);
+                remotePresenterSocketIdRef.current = presenterId;
+                setRemoteScreenActive(true);
+                remoteScreenActiveRef.current = true;
+                setRoomMode('SCREEN_SHARE');
+                setScreenConnectionStatus('connected');
+              } else {
+                setRemoteScreenStream(null);
+                remoteScreenStreamRef.current = null;
+                setRemotePresenterSocketId(null);
+                remotePresenterSocketIdRef.current = null;
+                setRemoteScreenActive(false);
+                remoteScreenActiveRef.current = false;
+                setScreenConnectionStatus('idle');
+              }
+            },
+          });
+          sfuClientRef.current = sfu;
+          sfu.connect(cred.livekitUrl, cred.livekitToken).catch((e) => {
+            console.warn('[LiveKit SFU Connect Fallback to P2P]', e);
+          });
+        }
+      }).catch((e) => {
+        console.warn('[Media Session Token Fetch Error]', e);
+      });
+
       socket.emit("join_room", { roomCode: code, name: savedName, memberId }, (res: any) => {
         if (res?.success === false && res?.error === 'ROOM_EXPIRED_OR_NOT_FOUND') {
           setRoomExpired(true);
@@ -633,9 +767,6 @@ export function Room() {
     if (socket.connected) {
       emitJoinRoom();
     }
-    socket.on("connect", () => {
-      emitJoinRoom();
-    });
 
     // Server Authoritative Room Mode & State Change Handler
     socket.on("room_mode_changed", (data: RoomStatePayload) => {
@@ -653,8 +784,9 @@ export function Room() {
         setCurrentTime(data.currentTime);
       }
 
-      // Only set remoteScreenActive if there is an active presenter AND that presenter is NOT ME!
+      // Only set remoteScreenActive if data.mode === "SCREEN_SHARE" AND there is an active presenter AND that presenter is NOT ME!
       const isRemotePresenter = Boolean(
+        data.mode === "SCREEN_SHARE" &&
         data.activePresenterSocketId &&
         data.activePresenterSocketId !== socket.id
       );
@@ -664,16 +796,27 @@ export function Room() {
         remotePresenterSocketIdRef.current = data.activePresenterSocketId!;
         setRemoteScreenActive(true);
         remoteScreenActiveRef.current = true;
+        setScreenConnectionStatus(prev => prev === "connected" ? "connected" : "connecting");
       } else {
-        if (data.mode !== "SCREEN_SHARE" || !data.activePresenterSocketId || data.activePresenterSocketId === socket.id) {
-          setRemoteScreenActive(false);
-          remoteScreenActiveRef.current = false;
-          setRemotePresenterSocketId(null);
-          remotePresenterSocketIdRef.current = null;
-          setRemoteScreenStream(null);
-          remoteScreenStreamRef.current = null;
-          presenterScreenTrackIdRef.current = null;
-          presenterScreenStreamIdRef.current = null;
+        setRemoteScreenActive(false);
+        remoteScreenActiveRef.current = false;
+        setRemotePresenterSocketId(null);
+        remotePresenterSocketIdRef.current = null;
+        setRemoteScreenStream(null);
+        remoteScreenStreamRef.current = null;
+        presenterScreenTrackIdRef.current = null;
+        presenterScreenStreamIdRef.current = null;
+        presenterScreenMidRef.current = null;
+        setScreenConnectionStatus("idle");
+
+        if (data.mode !== "SCREEN_SHARE" && isScreenSharingRef.current) {
+          stopScreenShare();
+        }
+
+        if (data.mode === "VC") {
+          peerConnectionsRef.current.forEach((peer, targetId) => {
+            syncRemotePeerStream(targetId, peer);
+          });
         }
       }
 
@@ -689,11 +832,30 @@ export function Room() {
       setActiveVideoUrl("");
       setVideoUrlInput("");
       setIsPlaying(false);
+      if (isScreenSharingRef.current) {
+        stopScreenShare();
+      }
       setRemoteScreenActive(false);
+      remoteScreenActiveRef.current = false;
       setRemotePresenterSocketId(null);
+      remotePresenterSocketIdRef.current = null;
+      setRemoteScreenStream(null);
+      remoteScreenStreamRef.current = null;
+      presenterScreenTrackIdRef.current = null;
+      presenterScreenStreamIdRef.current = null;
+      presenterScreenMidRef.current = null;
+      setScreenConnectionStatus("idle");
+      presenterScreenTrackIdRef.current = null;
+      presenterScreenStreamIdRef.current = null;
+      presenterScreenMidRef.current = null;
+      setScreenConnectionStatus("idle");
       setActiveGameSession(undefined);
       setRoomMode("VC");
       showToast("⏹️ Media stopped — returned to VC mode");
+
+      peerConnectionsRef.current.forEach((peer, targetId) => {
+        syncRemotePeerStream(targetId, peer);
+      });
     });
 
     socket.on("room_participants", async (updatedParticipants: Participant[]) => {
@@ -710,9 +872,12 @@ export function Room() {
 
       for (const p of updatedParticipants) {
         if (p.socketId !== socket.id) {
+          const isNewPeer = !peerConnectionsRef.current.has(p.socketId);
           const peer = createPeerConnection(p.socketId);
           syncRemotePeerStream(p.socketId, peer);
-          if (socket.id && socket.id < p.socketId) {
+          // ONLY trigger initial negotiation if the peer connection was newly created!
+          // DO NOT renegotiate existing peers upon media state changes - that causes offer collisions!
+          if (isNewPeer && socket.id && socket.id < p.socketId) {
             safeCreateOffer(p.socketId);
           }
         }
@@ -737,9 +902,13 @@ export function Room() {
       ]);
 
       if (socket.id && user.socketId !== socket.id) {
+        const isNewPeer = !peerConnectionsRef.current.has(user.socketId);
         const peer = createPeerConnection(user.socketId);
         syncRemotePeerStream(user.socketId, peer);
-        if (socket.id < user.socketId) {
+        // If we are currently sharing screen, offer it immediately to the new peer!
+        if (isScreenSharingRef.current) {
+          safeCreateOffer(user.socketId, undefined, true);
+        } else if (isNewPeer && socket.id < user.socketId) {
           safeCreateOffer(user.socketId);
         }
       }
@@ -765,6 +934,8 @@ export function Room() {
         ignoreOfferMapRef.current.delete(targetId);
         iceCandidatesQueueRef.current.delete(targetId);
         iceRestartCountsRef.current.delete(targetId);
+        cameraSenderMapRef.current.delete(targetId);
+        screenSenderMapRef.current.delete(targetId);
         setRemoteStreamsMap(prev => {
           const next = new Map(prev);
           next.delete(targetId);
@@ -884,8 +1055,9 @@ export function Room() {
       }
     };
 
-    socket.on("webrtc_offer", async ({ senderSocketId, offer, isScreenShare, screenTrackId, screenStreamId }: { senderSocketId: string; offer: any; isScreenShare?: boolean; screenTrackId?: string; screenStreamId?: string }) => {
+    socket.on("webrtc_offer", async ({ senderSocketId, offer, isScreenShare, screenTrackId, screenStreamId, screenMid }: { senderSocketId: string; offer: any; isScreenShare?: boolean; screenTrackId?: string; screenStreamId?: string; screenMid?: string }) => {
       try {
+        if (screenMid) presenterScreenMidRef.current = screenMid;
         if (screenTrackId) presenterScreenTrackIdRef.current = screenTrackId;
         if (screenStreamId) presenterScreenStreamIdRef.current = screenStreamId;
         if (isScreenShare) {
@@ -893,6 +1065,21 @@ export function Room() {
           remotePresenterSocketIdRef.current = senderSocketId;
           setRemoteScreenActive(true);
           remoteScreenActiveRef.current = true;
+          setRoomMode("SCREEN_SHARE");
+          setScreenConnectionStatus(prev => prev === "connected" ? "connected" : "connecting");
+        } else if (senderSocketId === remotePresenterSocketIdRef.current) {
+          // If presenter renegotiates without screen share, return to VC
+          setRemoteScreenActive(false);
+          remoteScreenActiveRef.current = false;
+          setRemotePresenterSocketId(null);
+          remotePresenterSocketIdRef.current = null;
+          setRemoteScreenStream(null);
+          remoteScreenStreamRef.current = null;
+          presenterScreenTrackIdRef.current = null;
+          presenterScreenStreamIdRef.current = null;
+          presenterScreenMidRef.current = null;
+          setScreenConnectionStatus("ended");
+          setRoomMode("VC");
         }
 
         const peer = createPeerConnection(senderSocketId);
@@ -913,21 +1100,41 @@ export function Room() {
         await peer.setRemoteDescription(new RTCSessionDescription(offer));
         await drainIceCandidates(senderSocketId, peer);
 
-        if (mediaStreamRef.current) {
-          for (const track of mediaStreamRef.current.getTracks()) {
-            const transceivers = peer.getTransceivers();
-            const matchingTransceiver = transceivers.find(t => t.receiver.track.kind === track.kind);
-            if (matchingTransceiver && matchingTransceiver.sender) {
-              matchingTransceiver.direction = "sendrecv";
-              await matchingTransceiver.sender.replaceTrack(track).catch(() => {});
-            } else {
-              const senders = peer.getSenders();
-              const matchingSender = senders.find(s => s.track?.kind === track.kind);
-              if (matchingSender) {
-                await matchingSender.replaceTrack(track).catch(() => {});
-              } else {
-                try { peer.addTrack(track, mediaStreamRef.current!); } catch (e) {}
-              }
+        const localVideoTrack = mediaStreamRef.current?.getVideoTracks().find(t => t.readyState !== "ended");
+        const localAudioTrack = mediaStreamRef.current?.getAudioTracks().find(t => t.readyState !== "ended");
+        const videoTransceivers = peer.getTransceivers().filter(t => t.receiver.track.kind === "video");
+        const audioTransceivers = peer.getTransceivers().filter(t => t.receiver.track.kind === "audio");
+        const screenSender = screenSenderMapRef.current.get(senderSocketId);
+        const camTransceiver = videoTransceivers.find(t => t.sender !== screenSender) || videoTransceivers[0];
+        const audioTransceiver = audioTransceivers[0];
+
+        if (camTransceiver) {
+          if (camTransceiver.sender) {
+            cameraSenderMapRef.current.set(senderSocketId, camTransceiver.sender);
+          }
+          if (localVideoTrack) {
+            camTransceiver.direction = "sendrecv";
+            if (camTransceiver.sender) {
+              await camTransceiver.sender.replaceTrack(localVideoTrack).catch(() => {});
+            }
+          } else {
+            camTransceiver.direction = "recvonly";
+            if (camTransceiver.sender) {
+              await camTransceiver.sender.replaceTrack(null).catch(() => {});
+            }
+          }
+        }
+
+        if (audioTransceiver) {
+          if (localAudioTrack) {
+            audioTransceiver.direction = "sendrecv";
+            if (audioTransceiver.sender) {
+              await audioTransceiver.sender.replaceTrack(localAudioTrack).catch(() => {});
+            }
+          } else {
+            audioTransceiver.direction = "recvonly";
+            if (audioTransceiver.sender) {
+              await audioTransceiver.sender.replaceTrack(null).catch(() => {});
             }
           }
         }
@@ -937,6 +1144,14 @@ export function Room() {
           if (peer.signalingState === "have-remote-offer") {
             await peer.setLocalDescription(answer);
             socket.emit("webrtc_answer", { targetSocketId: senderSocketId, answer });
+
+            // Generate an immediate IDR keyframe if sending video to offerer
+            const camSender = cameraSenderMapRef.current.get(senderSocketId);
+            if (camSender && typeof (camSender as any).generateKeyFrame === "function") {
+              try {
+                await (camSender as any).generateKeyFrame();
+              } catch (_) {}
+            }
           }
         }
 
@@ -953,6 +1168,14 @@ export function Room() {
           await peer.setRemoteDescription(new RTCSessionDescription(answer));
           await drainIceCandidates(senderSocketId, peer);
           syncRemotePeerStream(senderSocketId, peer);
+
+          // Connection negotiated & remote receiver active: trigger immediate IDR keyframe
+          const camSender = cameraSenderMapRef.current.get(senderSocketId);
+          if (camSender && typeof (camSender as any).generateKeyFrame === "function") {
+            try {
+              await (camSender as any).generateKeyFrame();
+            } catch (_) {}
+          }
         }
       } catch (err) {
         console.warn("Handled WebRTC answer state transition", err);
@@ -979,7 +1202,7 @@ export function Room() {
       }
     });
 
-    socket.on("remote_screen_status", ({ senderSocketId, isSharing, streamId, trackId }: { senderSocketId: string; isSharing: boolean; streamId?: string; trackId?: string }) => {
+    socket.on("remote_screen_status", ({ senderSocketId, isSharing, streamId, trackId, screenMid }: { senderSocketId: string; isSharing: boolean; streamId?: string; trackId?: string; screenMid?: string }) => {
       // Ignore if this is from myself — the host is presenting locally, not remotely
       if (senderSocketId === socket.id) {
         return;
@@ -990,8 +1213,10 @@ export function Room() {
       if (isSharing) {
         setRemotePresenterSocketId(senderSocketId);
         remotePresenterSocketIdRef.current = senderSocketId;
+        if (screenMid) presenterScreenMidRef.current = screenMid;
         if (trackId) presenterScreenTrackIdRef.current = trackId;
         if (streamId) presenterScreenStreamIdRef.current = streamId;
+        setScreenConnectionStatus(prev => prev === "connected" ? "connected" : "connecting");
         setRoomMode("SCREEN_SHARE");
 
         const peer = peerConnectionsRef.current.get(senderSocketId);
@@ -1005,6 +1230,8 @@ export function Room() {
         remoteScreenStreamRef.current = null;
         presenterScreenTrackIdRef.current = null;
         presenterScreenStreamIdRef.current = null;
+        presenterScreenMidRef.current = null;
+        setScreenConnectionStatus("ended");
         setRoomMode("VC");
 
         // Immediately re-sync camera stream for this peer so their camera resumes in VC mode
@@ -1030,76 +1257,156 @@ export function Room() {
     };
   }, [roomCode]);
 
-  const syncRemotePeerStream = (targetSocketId: string, peer: RTCPeerConnection) => {
-    try {
-      const receivers = peer.getReceivers();
-      const activeTracks = receivers
-        .map(r => r.track)
-        .filter((t): t is MediaStreamTrack => Boolean(t) && t.readyState !== "ended");
+  const bindRemoteScreenTrack = (track: MediaStreamTrack) => {
+    if (!track || track.readyState === "ended") return;
 
-      if (activeTracks.length === 0) return;
+    let currentStream = remoteScreenStreamRef.current;
+    // Only instantiate a new MediaStream if we don't have one or if the track ID actually changed!
+    // Never recreate MediaStream on repeated calls with the same track, as that resets HTML5 video decoders!
+    if (!currentStream || !currentStream.getVideoTracks().some(t => t.id === track.id)) {
+      currentStream = new MediaStream([track]);
+      remoteScreenStreamRef.current = currentStream;
+      setRemoteScreenStream(currentStream);
+    }
 
-      const videoTracks = activeTracks.filter(t => t.kind === "video");
-      const audioTracks = activeTracks.filter(t => t.kind === "audio");
+    setRemoteScreenActive(true);
+    remoteScreenActiveRef.current = true;
+    setRoomMode("SCREEN_SHARE");
+    setScreenConnectionStatus("connected");
 
-      let screenVideoTrack: MediaStreamTrack | undefined;
-      let cameraVideoTrack: MediaStreamTrack | undefined;
-
-      if (videoTracks.length === 1) {
-        const vTrack = videoTracks[0];
-        const isScreen = Boolean(
-          (presenterScreenTrackIdRef.current && vTrack.id === presenterScreenTrackIdRef.current) ||
-          vTrack.contentHint === "detail" ||
-          (remoteScreenActiveRef.current && targetSocketId === remotePresenterSocketIdRef.current && !participants.find(p => p.socketId === targetSocketId)?.videoOn)
-        );
-        if (isScreen) {
-          screenVideoTrack = vTrack;
-        } else {
-          cameraVideoTrack = vTrack;
-        }
-      } else if (videoTracks.length >= 2) {
-        screenVideoTrack = videoTracks.find(t =>
-          (presenterScreenTrackIdRef.current && t.id === presenterScreenTrackIdRef.current) ||
-          t.contentHint === "detail"
-        ) || videoTracks[videoTracks.length - 1];
-
-        cameraVideoTrack = videoTracks.find(t => t !== screenVideoTrack);
+    if (remoteScreenVideoRef.current) {
+      const v = remoteScreenVideoRef.current;
+      v.muted = true;
+      if (v.srcObject !== currentStream) {
+        v.srcObject = currentStream;
       }
+      v.play().catch(() => {});
+    }
+
+    const handleEnded = () => {
+      setScreenConnectionStatus("ended");
+      if (remoteScreenStreamRef.current?.getVideoTracks().some(t => t.id === track.id)) {
+        setRemoteScreenStream(null);
+        remoteScreenStreamRef.current = null;
+        setRemoteScreenActive(false);
+        remoteScreenActiveRef.current = false;
+        setRemotePresenterSocketId(null);
+        remotePresenterSocketIdRef.current = null;
+        presenterScreenTrackIdRef.current = null;
+        presenterScreenStreamIdRef.current = null;
+        presenterScreenMidRef.current = null;
+        setRoomMode("VC");
+      }
+    };
+
+    const handleUnmute = () => {
+      setScreenConnectionStatus("connected");
+      if (remoteScreenVideoRef.current) {
+        remoteScreenVideoRef.current.muted = true;
+        if (remoteScreenStreamRef.current && remoteScreenVideoRef.current.srcObject !== remoteScreenStreamRef.current) {
+          remoteScreenVideoRef.current.srcObject = remoteScreenStreamRef.current;
+        }
+        remoteScreenVideoRef.current.play().catch(() => {});
+      }
+    };
+
+    track.removeEventListener("ended", handleEnded);
+    track.removeEventListener("unmute", handleUnmute);
+    track.addEventListener("ended", handleEnded);
+    track.addEventListener("unmute", handleUnmute);
+  };
+
+  const syncRemotePeerStream = (targetSocketId: string, peer: RTCPeerConnection, forceRecreate = false) => {
+    try {
+      const transceivers = peer.getTransceivers();
+      const videoTransceivers = transceivers.filter(t => t.receiver.track.kind === "video");
+      const audioTransceivers = transceivers.filter(t => t.receiver.track.kind === "audio");
 
       // 1. Sync Screen Share Stream if presenter is sharing
-      if (screenVideoTrack && (remoteScreenActiveRef.current || targetSocketId === remotePresenterSocketIdRef.current)) {
-        const screenStream = new MediaStream([screenVideoTrack]);
-        setRemoteScreenStream(screenStream);
-        remoteScreenStreamRef.current = screenStream;
-        if (remoteScreenVideoRef.current) {
-          remoteScreenVideoRef.current.muted = true;
-          remoteScreenVideoRef.current.srcObject = screenStream;
-          remoteScreenVideoRef.current.play().catch(() => {});
+      if (remoteScreenActiveRef.current && targetSocketId === remotePresenterSocketIdRef.current) {
+        let screenTransceiver = presenterScreenMidRef.current
+          ? transceivers.find(t => t.mid === presenterScreenMidRef.current && t.receiver.track.kind === "video")
+          : null;
+
+        if (!screenTransceiver && videoTransceivers.length > 1) {
+          screenTransceiver = videoTransceivers[videoTransceivers.length - 1];
+        }
+
+        const candidateTrack = screenTransceiver?.receiver.track;
+        if (candidateTrack && candidateTrack.readyState !== "ended") {
+          bindRemoteScreenTrack(candidateTrack);
         }
       }
 
-      // 2. Sync Camera/Mic Stream for Participant Tiles (NEVER polluted by screen share)
-      const camAndAudioTracks: MediaStreamTrack[] = [...audioTracks];
-      if (cameraVideoTrack) {
-        camAndAudioTracks.push(cameraVideoTrack);
+      // 2. Sync Camera/Mic Stream for Participant Tiles
+      const screenSender = screenSenderMapRef.current.get(targetSocketId);
+      const candidateCameraTransceivers = videoTransceivers.filter(t =>
+        t.sender !== screenSender &&
+        (presenterScreenMidRef.current ? t.mid !== presenterScreenMidRef.current : true)
+      );
+
+      const cameraTransceiver = candidateCameraTransceivers.find(t =>
+        !t.receiver.track.muted && t.receiver.track.readyState !== "ended"
+      ) || candidateCameraTransceivers.find(t =>
+        t.currentDirection === "recvonly" || t.currentDirection === "sendrecv"
+      ) || candidateCameraTransceivers[0] || videoTransceivers[0];
+
+      const cameraTrack = cameraTransceiver?.receiver.track;
+
+      const audioTracks = audioTransceivers
+        .map(t => t.receiver.track)
+        .filter((t): t is MediaStreamTrack => Boolean(t) && t.readyState !== "ended");
+
+      const targetTracks: MediaStreamTrack[] = [...audioTracks];
+      if (cameraTrack && cameraTrack.readyState !== "ended") {
+        targetTracks.push(cameraTrack);
       }
 
-      if (camAndAudioTracks.length > 0) {
-        const stream = new MediaStream(camAndAudioTracks);
+      let stream = remoteStreamsMapRef.current.get(targetSocketId);
+      if (!stream) {
+        stream = new MediaStream(targetTracks);
+        remoteStreamsMapRef.current.set(targetSocketId, stream);
         setRemoteStreamsMap(prev => {
           const next = new Map(prev);
-          next.set(targetSocketId, stream);
-          remoteStreamsMapRef.current.set(targetSocketId, stream);
+          next.set(targetSocketId, stream!);
           return next;
         });
+      } else {
+        const currentTracks = stream.getTracks();
+        const currentTrackIds = new Set(currentTracks.map(t => t.id));
+        const targetTrackIds = new Set(targetTracks.map(t => t.id));
+
+        const isTracksChanged =
+          forceRecreate ||
+          currentTracks.length !== targetTracks.length ||
+          currentTracks.some(t => !targetTrackIds.has(t.id)) ||
+          targetTracks.some(t => !currentTrackIds.has(t.id));
+
+        if (isTracksChanged) {
+          const updatedStream = new MediaStream(targetTracks);
+          remoteStreamsMapRef.current.set(targetSocketId, updatedStream);
+          setRemoteStreamsMap(prev => {
+            const next = new Map(prev);
+            next.set(targetSocketId, updatedStream);
+            return next;
+          });
+        }
       }
     } catch (e) {
       console.warn("Failed to sync remote peer stream", e);
     }
   };
 
-  const safeCreateOffer = async (targetSocketId: string, options?: RTCOfferOptions, isScreenShare?: boolean) => {
+  const safeCreateOffer = async (
+    targetSocketId: string,
+    options?: RTCOfferOptions,
+    isScreenShare?: boolean,
+    explicitScreenMid?: string
+  ) => {
     const peer = createPeerConnection(targetSocketId);
+    if (makingOfferMapRef.current.get(targetSocketId)) {
+      return;
+    }
     try {
       makingOfferMapRef.current.set(targetSocketId, true);
       if (peer.signalingState !== "stable") {
@@ -1121,12 +1428,21 @@ export function Room() {
       const offer = await peer.createOffer(options);
       if (peer.signalingState !== "stable") return;
       await peer.setLocalDescription(offer);
+      const sharing = typeof isScreenShare === 'boolean' ? isScreenShare : isScreenSharingRef.current;
+
+      const screenSender = screenSenderMapRef.current.get(targetSocketId);
+      const screenTransceiver = screenSender
+        ? peer.getTransceivers().find(t => t.sender === screenSender)
+        : undefined;
+      const mid = explicitScreenMid || screenTransceiver?.mid || undefined;
+
       socketRef.current?.emit("webrtc_offer", {
         targetSocketId,
         offer,
-        isScreenShare: Boolean(isScreenShare || isScreenSharing),
-        screenTrackId: screenStreamRef.current?.getVideoTracks()[0]?.id,
-        screenStreamId: screenStreamRef.current?.id,
+        isScreenShare: sharing,
+        screenTrackId: sharing ? screenStreamRef.current?.getVideoTracks()[0]?.id : undefined,
+        screenStreamId: sharing ? screenStreamRef.current?.id : undefined,
+        screenMid: mid,
       });
     } catch (err) {
       console.warn("Handled offer creation state transition", err);
@@ -1140,22 +1456,51 @@ export function Room() {
       return peerConnectionsRef.current.get(targetSocketId)!;
     }
 
-    const peer = new RTCPeerConnection(ICE_SERVERS);
+    const peer = new RTCPeerConnection(DYNAMIC_ICE_CONFIG);
     peerConnectionsRef.current.set(targetSocketId, peer);
 
+    peer.onsignalingstatechange = () => {
+      if (peer.signalingState === "stable") {
+        ignoreOfferMapRef.current.set(targetSocketId, false);
+      }
+    };
+
+    let disconnectTimer: any = null;
+
     peer.oniceconnectionstatechange = () => {
-      if (peer.iceConnectionState === "connected") {
+      if (peer.iceConnectionState === "connected" || peer.iceConnectionState === "completed") {
+        if (disconnectTimer) {
+          clearTimeout(disconnectTimer);
+          disconnectTimer = null;
+        }
         iceRestartCountsRef.current.delete(targetSocketId);
+      } else if (peer.iceConnectionState === "disconnected") {
+        // Bounded 4-second grace period before triggering restart to avoid transient Wi-Fi drops
+        if (!disconnectTimer) {
+          disconnectTimer = setTimeout(() => {
+            disconnectTimer = null;
+            if (peer.iceConnectionState === "disconnected" || peer.iceConnectionState === "failed") {
+              const restartCount = iceRestartCountsRef.current.get(targetSocketId) || 0;
+              if (restartCount < 3) {
+                iceRestartCountsRef.current.set(targetSocketId, restartCount + 1);
+                console.warn(`[ICE Recovery] Initiating ICE restart to ${targetSocketId} (attempt ${restartCount + 1}/3)...`);
+                safeCreateOffer(targetSocketId, { iceRestart: true });
+              }
+            }
+          }, 4000);
+        }
       } else if (peer.iceConnectionState === "failed") {
+        if (disconnectTimer) {
+          clearTimeout(disconnectTimer);
+          disconnectTimer = null;
+        }
         const restartCount = iceRestartCountsRef.current.get(targetSocketId) || 0;
-        if (restartCount < 2) {
+        if (restartCount < 3) {
           iceRestartCountsRef.current.set(targetSocketId, restartCount + 1);
-          console.warn(`ICE connection to ${targetSocketId} failed. Triggering ICE restart (attempt ${restartCount + 1}/2)...`);
-          if (socketRef.current?.id && socketRef.current.id < targetSocketId) {
-            safeCreateOffer(targetSocketId, { iceRestart: true });
-          }
+          console.warn(`[ICE Failure] ICE connection to ${targetSocketId} failed. Triggering ICE restart (attempt ${restartCount + 1}/3)...`);
+          safeCreateOffer(targetSocketId, { iceRestart: true });
         } else {
-          console.warn(`Direct P2P connection to ${targetSocketId} failed after 2 ICE restarts. Symmetric NAT/firewall blocks direct connection; TURN relay required.`);
+          console.warn(`Direct connection to ${targetSocketId} unrecoverable after 3 ICE restarts.`);
         }
       }
     };
@@ -1173,9 +1518,27 @@ export function Room() {
       }
 
       if (localVideoTrack && localStream) {
-        peer.addTrack(localVideoTrack, localStream);
+        const sender = peer.addTrack(localVideoTrack, localStream);
+        cameraSenderMapRef.current.set(targetSocketId, sender);
       } else {
-        peer.addTransceiver("video", { direction: "sendrecv" });
+        const transceiver = peer.addTransceiver("video", { direction: "sendrecv" });
+        if (transceiver.sender) {
+          cameraSenderMapRef.current.set(targetSocketId, transceiver.sender);
+        }
+      }
+
+      // If local user is currently sharing screen, attach the screen transceiver immediately
+      if (isScreenSharingRef.current && screenStreamRef.current) {
+        const screenVideoTrack = screenStreamRef.current.getVideoTracks()[0];
+        if (screenVideoTrack && screenVideoTrack.readyState === "live") {
+          const screenTransceiver = peer.addTransceiver(screenVideoTrack, {
+            direction: "sendonly",
+            streams: [screenStreamRef.current],
+          });
+          if (screenTransceiver.sender) {
+            screenSenderMapRef.current.set(targetSocketId, screenTransceiver.sender);
+          }
+        }
       }
     } catch (e) {
       console.warn("Transceiver/Track initialization fallback", e);
@@ -1193,92 +1556,37 @@ export function Room() {
     peer.ontrack = (event) => {
       const incomingTrack = event.track;
       const streamId = event.streams?.[0]?.id;
+      const transceivers = peer.getTransceivers();
+      const videoTransceivers = transceivers.filter(t => t.receiver.track.kind === "video");
+      const eventTransceiver = event.transceiver || transceivers.find(t => t.receiver.track === incomingTrack);
 
       const isScreenTrack = Boolean(
         incomingTrack.kind === "video" && (
+          (presenterScreenMidRef.current && eventTransceiver?.mid === presenterScreenMidRef.current) ||
           (presenterScreenTrackIdRef.current && incomingTrack.id === presenterScreenTrackIdRef.current) ||
           (presenterScreenStreamIdRef.current && streamId === presenterScreenStreamIdRef.current) ||
           incomingTrack.contentHint === "detail" ||
-          (remoteScreenActiveRef.current && targetSocketId === remotePresenterSocketIdRef.current &&
-            (presenterScreenTrackIdRef.current || !remoteStreamsMapRef.current.get(targetSocketId)?.getVideoTracks().some(t => t.id === incomingTrack.id)))
+          (remoteScreenActiveRef.current && targetSocketId === remotePresenterSocketIdRef.current && (
+            (videoTransceivers.length > 1 && incomingTrack !== videoTransceivers[0]?.receiver.track) ||
+            (eventTransceiver && eventTransceiver !== videoTransceivers[0])
+          ))
         )
       );
 
       if (isScreenTrack) {
-        const screenStream = new MediaStream([incomingTrack]);
-        setRemoteScreenStream(screenStream);
-        remoteScreenStreamRef.current = screenStream;
-        setRemoteScreenActive(true);
-        remoteScreenActiveRef.current = true;
-        setRemotePresenterSocketId(targetSocketId);
-        remotePresenterSocketIdRef.current = targetSocketId;
-        setRoomMode("SCREEN_SHARE");
-
-        if (remoteScreenVideoRef.current) {
-          remoteScreenVideoRef.current.muted = true;
-          remoteScreenVideoRef.current.srcObject = screenStream;
-          remoteScreenVideoRef.current.play().catch(() => {});
-        }
-
-        incomingTrack.addEventListener("ended", () => {
-          setRemoteScreenStream(null);
-          remoteScreenStreamRef.current = null;
-          setRemoteScreenActive(false);
-          remoteScreenActiveRef.current = false;
-          setRemotePresenterSocketId(null);
-          remotePresenterSocketIdRef.current = null;
-          presenterScreenTrackIdRef.current = null;
-          presenterScreenStreamIdRef.current = null;
-          setRoomMode("VC");
-        });
-
-        incomingTrack.addEventListener("unmute", () => {
-          if (remoteScreenVideoRef.current) {
-            remoteScreenVideoRef.current.muted = true;
-            remoteScreenVideoRef.current.play().catch(() => {});
-          }
-        });
-
+        bindRemoteScreenTrack(incomingTrack);
         return;
       }
 
       // Otherwise this is the peer's camera/mic stream
-      const updateCameraStream = () => {
-        setRemoteStreamsMap(prev => {
-          const next = new Map(prev);
-          const existing = next.get(targetSocketId);
-          if (existing) {
-            const preservedTracks = existing.getTracks().filter(t => t.kind !== incomingTrack.kind && t.readyState !== "ended");
-            preservedTracks.push(incomingTrack);
-            const updated = new MediaStream(preservedTracks);
-            next.set(targetSocketId, updated);
-            remoteStreamsMapRef.current.set(targetSocketId, updated);
-          } else {
-            const created = new MediaStream([incomingTrack]);
-            next.set(targetSocketId, created);
-            remoteStreamsMapRef.current.set(targetSocketId, created);
-          }
-          return next;
-        });
-      };
+      syncRemotePeerStream(targetSocketId, peer);
 
-      updateCameraStream();
-
-      incomingTrack.addEventListener("unmute", updateCameraStream);
+      incomingTrack.addEventListener("unmute", () => {
+        syncRemotePeerStream(targetSocketId, peer);
+      });
 
       incomingTrack.addEventListener("ended", () => {
-        setRemoteStreamsMap(prev => {
-          const next = new Map(prev);
-          const current = next.get(targetSocketId);
-          if (current) {
-            current.removeTrack(incomingTrack);
-            const remaining = current.getTracks().filter(t => t.readyState !== "ended");
-            const updated = new MediaStream(remaining);
-            next.set(targetSocketId, updated);
-            remoteStreamsMapRef.current.set(targetSocketId, updated);
-          }
-          return next;
-        });
+        syncRemotePeerStream(targetSocketId, peer);
       });
 
       if (incomingTrack.kind === "video") {
@@ -1290,27 +1598,45 @@ export function Room() {
   };
 
   const closeAllPeers = () => {
+    sfuClientRef.current?.disconnect();
     peerConnectionsRef.current.forEach(peer => peer.close());
     peerConnectionsRef.current.clear();
     makingOfferMapRef.current.clear();
     ignoreOfferMapRef.current.clear();
     iceCandidatesQueueRef.current.clear();
+    cameraSenderMapRef.current.clear();
+    screenSenderMapRef.current.clear();
   };
 
   // Helper to Stop Active Shared Media & Return to VC Mode
   const handleStopActiveMedia = () => {
     if (socketRef.current && roomCode) {
       socketRef.current.emit("stop_media", { roomCode });
+      socketRef.current.emit("broadcast_screen_status", { roomCode, isSharing: false });
     }
     setActiveVideoUrl("");
     setVideoUrlInput("");
     setIsPlaying(false);
-    if (isScreenSharing) {
+    if (isScreenSharing || isScreenSharingRef.current) {
       stopScreenShare();
     }
+    setRemoteScreenActive(false);
+    remoteScreenActiveRef.current = false;
+    setRemotePresenterSocketId(null);
+    remotePresenterSocketIdRef.current = null;
+    setRemoteScreenStream(null);
+    remoteScreenStreamRef.current = null;
+    presenterScreenTrackIdRef.current = null;
+    presenterScreenStreamIdRef.current = null;
+    presenterScreenMidRef.current = null;
+    setScreenConnectionStatus("idle");
     setActiveGameSession(undefined);
     setRoomMode("VC");
     showToast("⏹️ Media stopped — returned to VC mode");
+
+    peerConnectionsRef.current.forEach((peer, targetId) => {
+      syncRemotePeerStream(targetId, peer);
+    });
   };
 
   // Video Load & Synchronization
@@ -1327,6 +1653,10 @@ export function Room() {
       remotePresenterSocketIdRef.current = null;
       setRemoteScreenStream(null);
       remoteScreenStreamRef.current = null;
+      presenterScreenTrackIdRef.current = null;
+      presenterScreenStreamIdRef.current = null;
+      presenterScreenMidRef.current = null;
+      setScreenConnectionStatus("idle");
       setActiveVideoUrl(url);
       setRoomMode("WATCH");
       const ytId = extractYouTubeId(url);
@@ -1407,6 +1737,37 @@ export function Room() {
       const nextVideo = !videoOn;
       setVideoOn(nextVideo);
 
+      showToast(nextVideo ? "Camera turned ON" : "Camera turned OFF");
+
+      if (socketRef.current && roomCode) {
+        socketRef.current.emit("update_media_state", {
+          roomCode,
+          micOn,
+          videoOn: nextVideo,
+          isScreenSharing: isScreenSharingRef.current,
+        });
+      }
+
+      // 1. LiveKit SFU Mode Fast-Path
+      if (sfuClientRef.current?.isRoomConnected()) {
+        const track = await sfuClientRef.current.setCameraEnabled(nextVideo);
+        if (track && nextVideo) {
+          const currentAudio = mediaStreamRef.current?.getAudioTracks() || [];
+          const updatedStream = new MediaStream([...currentAudio, track]);
+          mediaStreamRef.current = updatedStream;
+          setLocalStream(updatedStream);
+        } else {
+          const currentAudio = mediaStreamRef.current?.getAudioTracks() || [];
+          const updatedStream = currentAudio.length > 0 ? new MediaStream(currentAudio) : null;
+          mediaStreamRef.current = updatedStream;
+          setLocalStream(updatedStream);
+        }
+        return;
+      }
+
+      // 2. Enhanced P2P Full-Mesh Mode
+      const myId = socketRef.current?.id;
+
       if (!nextVideo) {
         if (mediaStreamRef.current) {
           const videoTracks = mediaStreamRef.current.getVideoTracks();
@@ -1421,66 +1782,84 @@ export function Room() {
         mediaStreamRef.current = updatedStream;
         setLocalStream(updatedStream);
 
-        const otherParticipants = participants.filter(p => p.socketId !== currentSocketId);
-        for (const p of otherParticipants) {
-          const peer = createPeerConnection(p.socketId);
-          const transceivers = peer.getTransceivers();
-          const videoTransceiver = transceivers.find(t => t.receiver.track.kind === "video");
-          if (videoTransceiver && videoTransceiver.sender) {
-            await videoTransceiver.sender.replaceTrack(null).catch(() => {});
-          } else {
+        const targetSocketIds = new Set<string>();
+        peerConnectionsRef.current.forEach((_, id) => {
+          if (id && id !== myId) targetSocketIds.add(id);
+        });
+        participants.forEach(p => {
+          if (p.socketId && p.socketId !== myId) targetSocketIds.add(p.socketId);
+        });
+
+        for (const targetId of targetSocketIds) {
+          const peer = createPeerConnection(targetId);
+          let cameraSender = cameraSenderMapRef.current.get(targetId);
+          if (!cameraSender) {
+            const screenSender = screenSenderMapRef.current.get(targetId);
             const senders = peer.getSenders();
-            const videoSender = senders.find(s => s.track?.kind === "video");
-            if (videoSender) {
-              try { peer.removeTrack(videoSender); } catch (e) {}
-            }
+            cameraSender = senders.find(s => s !== screenSender && s.track?.kind === "video") ||
+              peer.getTransceivers().find(t => t.receiver.track.kind === "video" && t.sender !== screenSender)?.sender;
+            if (cameraSender) cameraSenderMapRef.current.set(targetId, cameraSender);
           }
-          await safeCreateOffer(p.socketId);
+          if (cameraSender) {
+            const transceivers = peer.getTransceivers();
+            const camTransceiver = transceivers.find(t => t.sender === cameraSender);
+            if (camTransceiver) {
+              camTransceiver.direction = "recvonly";
+            }
+            await cameraSender.replaceTrack(null).catch(() => {});
+          }
+          await safeCreateOffer(targetId, undefined, isScreenSharingRef.current);
         }
       } else {
         const vStream = await navigator.mediaDevices.getUserMedia({ video: true });
         const newVideoTrack = vStream.getVideoTracks()[0];
+        if (!newVideoTrack || newVideoTrack.readyState !== "live") {
+          throw new Error("Acquired camera track is not live");
+        }
 
-        if (!mediaStreamRef.current) {
-          mediaStreamRef.current = new MediaStream();
-        }
-        if (newVideoTrack) {
-          mediaStreamRef.current.addTrack(newVideoTrack);
-        }
-        const updatedStream = new MediaStream(mediaStreamRef.current.getTracks());
+        const currentTracks = mediaStreamRef.current ? mediaStreamRef.current.getTracks().filter(t => t.kind !== "video") : [];
+        const updatedStream = new MediaStream([...currentTracks, newVideoTrack]);
         mediaStreamRef.current = updatedStream;
         setLocalStream(updatedStream);
 
-        const otherParticipants = participants.filter(p => p.socketId !== currentSocketId);
-        for (const p of otherParticipants) {
-          const peer = createPeerConnection(p.socketId);
-          const transceivers = peer.getTransceivers();
-          const videoTransceiver = transceivers.find(t => t.receiver.track.kind === "video");
-          if (videoTransceiver && videoTransceiver.sender && newVideoTrack) {
-            videoTransceiver.direction = "sendrecv";
-            await videoTransceiver.sender.replaceTrack(newVideoTrack).catch(() => {});
-          } else {
-            const senders = peer.getSenders();
-            const videoSender = senders.find(s => s.track?.kind === "video");
-            if (videoSender && newVideoTrack) {
-              await videoSender.replaceTrack(newVideoTrack).catch(() => {});
-            } else if (newVideoTrack) {
-              peer.addTrack(newVideoTrack, updatedStream);
-            }
-          }
-          await safeCreateOffer(p.socketId);
-        }
-      }
-
-      showToast(nextVideo ? "Camera turned ON" : "Camera turned OFF");
-
-      if (socketRef.current && roomCode) {
-        socketRef.current.emit("update_media_state", {
-          roomCode,
-          micOn,
-          videoOn: nextVideo,
-          isScreenSharing,
+        const targetSocketIds = new Set<string>();
+        peerConnectionsRef.current.forEach((_, id) => {
+          if (id && id !== myId) targetSocketIds.add(id);
         });
+        participants.forEach(p => {
+          if (p.socketId && p.socketId !== myId) targetSocketIds.add(p.socketId);
+        });
+
+        for (const targetId of targetSocketIds) {
+          const peer = createPeerConnection(targetId);
+          let cameraSender = cameraSenderMapRef.current.get(targetId);
+          if (!cameraSender) {
+            const screenSender = screenSenderMapRef.current.get(targetId);
+            const senders = peer.getSenders();
+            cameraSender = senders.find(s => s !== screenSender && s.track?.kind === "video") ||
+              peer.getTransceivers().find(t => t.receiver.track.kind === "video" && t.sender !== screenSender)?.sender;
+            if (cameraSender) cameraSenderMapRef.current.set(targetId, cameraSender);
+          }
+
+          if (cameraSender) {
+            const transceivers = peer.getTransceivers();
+            const camTransceiver = transceivers.find(t => t.sender === cameraSender);
+            if (camTransceiver) {
+              camTransceiver.direction = "sendrecv";
+            }
+            await cameraSender.replaceTrack(newVideoTrack).catch(() => {});
+            // Request an immediate IDR / keyframe from the encoder to eliminate receiver delay
+            if (typeof (cameraSender as any).generateKeyFrame === "function") {
+              try {
+                await (cameraSender as any).generateKeyFrame();
+              } catch (_) {}
+            }
+          } else {
+            const sender = peer.addTrack(newVideoTrack, updatedStream);
+            cameraSenderMapRef.current.set(targetId, sender);
+          }
+          await safeCreateOffer(targetId, undefined, isScreenSharingRef.current);
+        }
       }
     } catch (err: any) {
       console.error("Camera access error", err);
@@ -1492,6 +1871,19 @@ export function Room() {
     try {
       const nextMic = !micOn;
       setMicOn(nextMic);
+
+      if (sfuClientRef.current?.isRoomConnected()) {
+        await sfuClientRef.current.setMicrophoneEnabled(nextMic);
+        if (socketRef.current && roomCode) {
+          socketRef.current.emit("update_media_state", {
+            roomCode,
+            micOn: nextMic,
+            videoOn,
+            isScreenSharing: isScreenSharingRef.current,
+          });
+        }
+        return;
+      }
 
       const stream = await ensureMediaStream(false);
       const audioTrack = stream.getAudioTracks()[0];
@@ -1536,16 +1928,70 @@ export function Room() {
       stopScreenShare();
       showToast("⏹️ Screen sharing stopped");
     } else {
+      if (sfuClientRef.current?.isRoomConnected()) {
+        try {
+          const track = await sfuClientRef.current.setScreenShareEnabled(true);
+          if (track) {
+            const stream = new MediaStream([track]);
+            screenStreamRef.current = stream;
+            isScreenSharingRef.current = true;
+            setIsScreenSharing(true);
+            setRoomMode("SCREEN_SHARE");
+            showToast("🖥️ Screen sharing started");
+
+            if (screenVideoRef.current) {
+              screenVideoRef.current.muted = true;
+              screenVideoRef.current.srcObject = stream;
+              screenVideoRef.current.play().catch(() => {});
+            }
+
+            if (socketRef.current && roomCode) {
+              socketRef.current.emit("broadcast_screen_status", {
+                roomCode,
+                isSharing: true,
+                streamId: stream.id,
+                trackId: track.id,
+              });
+              socketRef.current.emit("update_media_state", { roomCode, micOn, videoOn, isScreenSharing: true });
+            }
+
+            track.onended = () => {
+              stopScreenShare();
+            };
+          }
+        } catch (err) {
+          console.error("Screen share canceled or error", err);
+        }
+        return;
+      }
+
       try {
         const stream = await navigator.mediaDevices.getDisplayMedia({
           video: { width: 1920, height: 1080, frameRate: 30 },
           audio: true,
         });
         const videoTrack = stream.getVideoTracks()[0];
-        if (videoTrack) {
-          videoTrack.contentHint = "detail";
+        if (!videoTrack || videoTrack.readyState !== "live") {
+          throw new Error("Display video track acquisition failed or track not live");
         }
+        videoTrack.contentHint = "detail";
+
+        // Safe diagnostics logging (track ID, kind, readyState, enabled, settings)
+        const settings = videoTrack.getSettings ? videoTrack.getSettings() : {};
+        console.log("[WebRTC ScreenShare Acquisition]", {
+          trackId: videoTrack.id,
+          kind: videoTrack.kind,
+          readyState: videoTrack.readyState,
+          enabled: videoTrack.enabled,
+          muted: videoTrack.muted,
+          width: settings.width,
+          height: settings.height,
+          frameRate: settings.frameRate,
+          timestamp: Date.now(),
+        });
+
         screenStreamRef.current = stream;
+        isScreenSharingRef.current = true;
         setIsScreenSharing(true);
         setRoomMode("SCREEN_SHARE");
         showToast("🖥️ Screen sharing started");
@@ -1556,16 +2002,6 @@ export function Room() {
           screenVideoRef.current.play().catch(() => {});
         }
 
-        if (socketRef.current && roomCode) {
-          socketRef.current.emit("broadcast_screen_status", {
-            roomCode,
-            isSharing: true,
-            streamId: stream.id,
-            trackId: videoTrack?.id,
-          });
-          socketRef.current.emit("update_media_state", { roomCode, micOn, videoOn, isScreenSharing: true });
-        }
-
         const targetSocketIds = new Set<string>();
         peerConnectionsRef.current.forEach((_, id) => targetSocketIds.add(id));
         participants.forEach(p => {
@@ -1574,19 +2010,56 @@ export function Room() {
           }
         });
 
-        targetSocketIds.forEach(targetId => {
-          const peer = createPeerConnection(targetId);
-          stream.getTracks().forEach(track => {
-            peer.addTrack(track, stream);
-          });
-          safeCreateOffer(targetId);
-        });
+        let primaryScreenMid: string | undefined = undefined;
 
-        if (videoTrack) {
-          videoTrack.onended = () => {
-            stopScreenShare();
-          };
+        for (const targetId of targetSocketIds) {
+          const peer = createPeerConnection(targetId);
+          const cameraSender = cameraSenderMapRef.current.get(targetId);
+          let screenSender = screenSenderMapRef.current.get(targetId);
+          const transceivers = peer.getTransceivers();
+
+          // Dedicated screen transceiver: must never collide with cameraSender
+          let screenTransceiver = transceivers.find(t =>
+            t.receiver.track.kind === "video" &&
+            t.sender !== cameraSender &&
+            (t.sender === screenSender || !cameraSenderMapRef.current.has(targetId) || t !== transceivers.find(tr => tr.sender === cameraSender))
+          );
+
+          if (!screenTransceiver) {
+            screenTransceiver = peer.addTransceiver(videoTrack, {
+              direction: "sendonly",
+              streams: [stream],
+            });
+          } else {
+            screenTransceiver.direction = "sendonly";
+            await screenTransceiver.sender.replaceTrack(videoTrack).catch(() => {});
+          }
+
+          if (screenTransceiver?.sender) {
+            screenSenderMapRef.current.set(targetId, screenTransceiver.sender);
+          }
+
+          await safeCreateOffer(targetId, undefined, true);
+          if (screenTransceiver?.mid) {
+            primaryScreenMid = screenTransceiver.mid;
+          }
         }
+
+        // Broadcast screen status with metadata AFTER senders are attached and offer is in flight
+        if (socketRef.current && roomCode) {
+          socketRef.current.emit("broadcast_screen_status", {
+            roomCode,
+            isSharing: true,
+            streamId: stream.id,
+            trackId: videoTrack.id,
+            screenMid: primaryScreenMid,
+          });
+          socketRef.current.emit("update_media_state", { roomCode, micOn, videoOn, isScreenSharing: true });
+        }
+
+        videoTrack.onended = () => {
+          stopScreenShare();
+        };
       } catch (err) {
         console.error("Screen share canceled or error", err);
       }
@@ -1594,35 +2067,10 @@ export function Room() {
   };
 
   const stopScreenShare = () => {
-    if (screenStreamRef.current) {
-      const tracks = screenStreamRef.current.getTracks();
-      const targetSocketIds = new Set<string>();
-      peerConnectionsRef.current.forEach((_, id) => targetSocketIds.add(id));
-      participants.forEach(p => {
-        if (p.socketId && p.socketId !== socketRef.current?.id) {
-          targetSocketIds.add(p.socketId);
-        }
-      });
-
-      targetSocketIds.forEach(targetId => {
-        const peer = peerConnectionsRef.current.get(targetId);
-        if (peer) {
-          const senders = peer.getSenders();
-          tracks.forEach(track => {
-            const sender = senders.find(s => s.track === track);
-            if (sender) {
-              try { peer.removeTrack(sender); } catch (e) {}
-            }
-          });
-          safeCreateOffer(targetId);
-        }
-      });
-      tracks.forEach(track => track.stop());
-      screenStreamRef.current = null;
+    if (sfuClientRef.current?.isRoomConnected()) {
+      sfuClientRef.current.setScreenShareEnabled(false).catch(() => {});
     }
-    if (screenVideoRef.current) {
-      screenVideoRef.current.srcObject = null;
-    }
+    isScreenSharingRef.current = false;
     setIsScreenSharing(false);
     setRemoteScreenActive(false);
     remoteScreenActiveRef.current = false;
@@ -1632,11 +2080,41 @@ export function Room() {
     remoteScreenStreamRef.current = null;
     presenterScreenTrackIdRef.current = null;
     presenterScreenStreamIdRef.current = null;
+    presenterScreenMidRef.current = null;
+    setScreenConnectionStatus("idle");
     setRoomMode("VC");
+
+    if (screenStreamRef.current) {
+      screenStreamRef.current.getTracks().forEach(track => track.stop());
+      screenStreamRef.current = null;
+    }
+
+    screenSenderMapRef.current.forEach((sender, targetId) => {
+      const peer = peerConnectionsRef.current.get(targetId);
+      if (peer && sender) {
+        const transceivers = peer.getTransceivers();
+        const screenTransceiver = transceivers.find(t => t.sender === sender);
+        if (screenTransceiver) {
+          screenTransceiver.direction = "inactive";
+        }
+        sender.replaceTrack(null).catch(() => {});
+      }
+      safeCreateOffer(targetId, undefined, false);
+    });
+    screenSenderMapRef.current.clear();
+
+    if (screenVideoRef.current) {
+      screenVideoRef.current.srcObject = null;
+    }
     if (socketRef.current && roomCode) {
       socketRef.current.emit("broadcast_screen_status", { roomCode, isSharing: false });
+      socketRef.current.emit("stop_media", { roomCode });
       socketRef.current.emit("update_media_state", { roomCode, micOn, videoOn, isScreenSharing: false });
     }
+
+    peerConnectionsRef.current.forEach((peer, targetId) => {
+      syncRemotePeerStream(targetId, peer);
+    });
   };
 
   const stopMediaStream = () => {
@@ -2184,7 +2662,7 @@ export function Room() {
                   </div>
                 </div>
               )
-            ) : isScreenSharing ? (
+            ) : (roomMode === "SCREEN_SHARE" && isScreenSharing) ? (
               /* STAGE MODE 2: LOCAL SCREEN SHARE STAGE */
               <div className="relative w-full h-full flex items-center justify-center">
                 <video
@@ -2213,15 +2691,15 @@ export function Room() {
                   <X className="w-3.5 h-3.5" /> Stop Sharing
                 </button>
               </div>
-            ) : (remoteScreenActive && remotePresenterSocketId && remotePresenterSocketId !== currentSocketId) ? (
+            ) : (roomMode === "SCREEN_SHARE" && remoteScreenActive && remotePresenterSocketId && remotePresenterSocketId !== currentSocketId) ? (
               /* STAGE MODE 3: REMOTE SCREEN SHARE STAGE */
-              <div className="relative w-full h-full flex items-center justify-center">
+              <div className="relative w-full h-full flex items-center justify-center bg-black/95 rounded-lg overflow-hidden">
                 <video
                   ref={(el) => {
                     remoteScreenVideoRef.current = el;
                     if (el) {
                       el.muted = true;
-                      const s = remoteScreenStream || remoteScreenStreamRef.current || (remotePresenterSocketId ? remoteStreamsMap.get(remotePresenterSocketId) : null) || Array.from(remoteStreamsMap.values())[0] || null;
+                      const s = remoteScreenStream || remoteScreenStreamRef.current || null;
                       if (s && el.srcObject !== s) {
                         el.srcObject = s;
                         el.play().catch(() => {});
@@ -2241,11 +2719,42 @@ export function Room() {
                     v.muted = true;
                     v.play().catch(() => {});
                   }}
-                  className="w-full h-full max-h-[65vh] object-contain rounded-lg bg-black"
+                  onPlaying={() => {
+                    setScreenConnectionStatus("connected");
+                  }}
+                  className={`w-full h-full max-h-[65vh] object-contain rounded-lg transition-opacity duration-300 ${
+                    screenConnectionStatus === 'connected' ? 'opacity-100' : 'opacity-0'
+                  }`}
                 />
-                <div className="absolute top-3 left-3 bg-[hsl(var(--accent))] text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1.5 shadow">
+
+                {screenConnectionStatus === "connecting" && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-neutral-950/80 text-neutral-300 z-10">
+                    <div className="w-9 h-9 border-2 border-[hsl(var(--accent))] border-t-transparent rounded-full animate-spin" />
+                    <span className="text-sm font-medium">Connecting to shared screen...</span>
+                  </div>
+                )}
+
+                {screenConnectionStatus === "ended" && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-neutral-950/90 text-neutral-400 z-10">
+                    <Monitor className="w-10 h-10 opacity-50" />
+                    <span className="text-sm font-medium">Screen sharing has ended.</span>
+                  </div>
+                )}
+
+                {screenConnectionStatus === "unavailable" && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-neutral-950/90 text-amber-400 z-10">
+                    <AlertTriangle className="w-10 h-10 opacity-80" />
+                    <span className="text-sm font-medium">Unable to receive the shared screen. Waiting for reconnection...</span>
+                  </div>
+                )}
+
+                <div className="absolute top-3 left-3 bg-[hsl(var(--accent))] text-white text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1.5 shadow z-20">
                   <Tv className="w-3.5 h-3.5" />
-                  <span>Viewing {remotePresenterName}&apos;s Live Screen</span>
+                  <span>
+                    {screenConnectionStatus === "connecting"
+                      ? `Connecting to ${remotePresenterName}'s Screen...`
+                      : `Viewing ${remotePresenterName}'s Live Screen`}
+                  </span>
                 </div>
               </div>
             ) : (
@@ -2286,21 +2795,25 @@ export function Room() {
                 return (
                   <div className="w-full h-full p-2 flex flex-col items-center justify-center overflow-y-auto no-scrollbar">
                     <div
-                      className={`w-full h-full max-h-[65vh] grid gap-3 ${
+                      className={`w-full h-full max-h-[75vh] grid gap-3 ${
                         participants.length <= 1
                           ? "grid-cols-1 max-w-2xl"
                           : participants.length === 2
                           ? "grid-cols-1 sm:grid-cols-2 max-w-4xl"
                           : participants.length <= 4
                           ? "grid-cols-2 max-w-5xl"
-                          : "grid-cols-2 sm:grid-cols-3 max-w-6xl"
+                          : participants.length <= 6
+                          ? "grid-cols-2 sm:grid-cols-3 max-w-6xl"
+                          : participants.length <= 9
+                          ? "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 max-w-7xl"
+                          : "grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 max-w-7xl"
                       }`}
                     >
                       {participants.map((p) => {
                         const isLocal = p.socketId === currentSocketId;
                         const stream = isLocal
                           ? (localStream || mediaStreamRef.current)
-                          : remoteStreamsMap.get(p.socketId) || null;
+                          : remoteStreamsMap.get(p.id) || remoteStreamsMap.get(p.socketId) || null;
                         return (
                           <div
                             key={p.id || p.socketId}
@@ -2331,7 +2844,7 @@ export function Room() {
             {videoOn && (isScreenSharing || remoteScreenActive || Boolean(activeVideoUrl) || roomMode !== "VC") && (
               <DraggablePip
                 initialClass="bottom-16 right-4 w-52 h-36 rounded-2xl border-2 border-[hsl(var(--accent))] overflow-hidden shadow-2xl bg-black"
-                label="You (Host)"
+                label={isCurrentHost ? "You (Host)" : `${sessionStorage.getItem(`ratri_name_${(roomCode || "").toUpperCase()}`) || "You"} (You)`}
               >
                 <video
                   ref={(el) => {

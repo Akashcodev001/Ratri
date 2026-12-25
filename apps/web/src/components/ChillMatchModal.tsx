@@ -64,7 +64,10 @@ export function ChillMatchModal({
     setMatchingState("SEARCHING");
 
     const socket = io(getSocketUrl(), {
-      transports: ["websocket", "polling"],
+      transports: ["polling", "websocket"],
+      reconnectionAttempts: 5,
+      reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
       autoConnect: true,
     });
     socketRef.current = socket;

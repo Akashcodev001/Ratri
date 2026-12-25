@@ -13,6 +13,7 @@ import { RoomMode, Participant, GameSession, GameId } from '@ratri/types';
 import { GameEngine } from './game-engine';
 import { AuthService } from '../auth/auth.service';
 import { RoomsService } from './rooms.service';
+import { MediaService } from '../media/media.service';
 
 interface ServerRoomState {
   roomCode: string;
@@ -129,6 +130,7 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   constructor(
     private readonly authService: AuthService,
     private readonly roomsService: RoomsService,
+    private readonly mediaService: MediaService,
   ) {}
 
   afterInit() {
@@ -161,21 +163,24 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
   }
 
   async handleConnection(client: Socket) {
+    const transport = (client.conn as any)?.transport?.name || 'unknown';
+    const origin = client.handshake.headers?.origin || client.handshake.headers?.host || 'unknown';
     const rawToken = client.handshake.auth?.token || client.handshake.headers?.authorization;
     if (rawToken) {
       const token = typeof rawToken === 'string' && rawToken.startsWith('Bearer ') ? rawToken.slice(7) : rawToken;
       const userPayload = await this.authService.verifyToken(token as string);
       if (userPayload) {
         client.data.user = userPayload;
-        this.logger.log(`Client authenticated: ${client.id} (Member: ${userPayload.mid}, Room: ${userPayload.rid})`);
+        this.logger.log(`Client authenticated: ${client.id} [transport: ${transport}, origin: ${origin}] (Member: ${userPayload.mid}, Room: ${userPayload.rid})`);
         return;
       }
     }
-    this.logger.log(`Client connected (Guest/Unauthenticated): ${client.id}`);
+    this.logger.log(`Client connected (Guest/Unauthenticated): ${client.id} [transport: ${transport}, origin: ${origin}]`);
   }
 
   handleDisconnect(client: Socket) {
-    this.logger.log(`Client disconnected: ${client.id}`);
+    const reason = (client as any).disconnectReason || 'unknown';
+    this.logger.log(`Client disconnected: ${client.id} [reason: ${reason}]`);
     this.leaveAllRooms(client);
   }
 
@@ -386,6 +391,16 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
     // Send current room state to joining client
     const state = this.getOrCreateRoomState(code);
+    if (state.mode === 'SCREEN_SHARE') {
+      const presenterExists = state.activePresenterSocketId && participantsMap.has(state.activePresenterSocketId);
+      const presenter = state.activePresenterSocketId ? participantsMap.get(state.activePresenterSocketId) : null;
+      if (!presenterExists || !presenter?.isScreenSharing) {
+        state.mode = 'VC';
+        state.previousMode = 'VC';
+        delete state.activePresenterSocketId;
+        delete state.activePresenterName;
+      }
+    }
     client.emit('sync_video_state', {
       videoUrl: state.videoUrl,
       isPlaying: state.isPlaying,
@@ -552,7 +567,21 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       if (video !== null) participant.videoOn = video;
 
       const screen = this.parseStrictBoolean(data?.isScreenSharing);
-      if (screen !== null) participant.isScreenSharing = screen;
+      if (screen !== null) {
+        participant.isScreenSharing = screen;
+        const state = this.roomStates.get(code);
+        if (state && !screen && state.activePresenterSocketId === client.id) {
+          state.mode = 'VC';
+          state.previousMode = 'VC';
+          delete state.activePresenterSocketId;
+          delete state.activePresenterName;
+          this.broadcastRoomMode(code);
+          this.server.to(code).emit('remote_screen_status', {
+            senderSocketId: client.id,
+            isSharing: false,
+          });
+        }
+      }
 
       const participantsList = Array.from(participantsMap!.values());
       this.server.to(code).emit('room_participants', participantsList);
@@ -561,14 +590,35 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
 
   /* --- WebRTC Signaling Relays with Cross-Room Prevention & Payload Validation --- */
 
+  @SubscribeMessage('request_media_token')
+  async handleRequestMediaToken(
+    @ConnectedSocket() client: Socket,
+    @MessageBody() data: { roomCode: string; memberId?: string; name?: string }
+  ) {
+    const code = this.sanitizeString(data?.roomCode, 20).toUpperCase();
+    if (!this.isRoomMember(client, code)) {
+      return { success: false, error: 'NOT_IN_ROOM' };
+    }
+    const participantsMap = this.roomParticipants.get(code);
+    const participant = participantsMap?.get(client.id);
+    const memberId = participant?.id || data?.memberId || client.id;
+    const name = participant?.name || data?.name || 'Participant';
+    const isHost = Boolean(participant?.isHost);
+
+    const session = await this.mediaService.generateMediaSession(code, memberId, name, isHost);
+    return { success: true, ...session };
+  }
+
   @SubscribeMessage('webrtc_offer')
   handleOffer(
     @ConnectedSocket() client: Socket,
     @MessageBody() data: { targetSocketId: string; offer: any; isScreenShare?: boolean }
   ) {
     if (!this.isSessionActiveAndValid(client)) return;
-    if (!this.checkSignalingRateLimit(this.offerRateLimits, client.id, 10)) {
+    // Scale rate-limit to 50 offers per 5-second window to accommodate 10-peer negotiation bursts
+    if (!this.checkSignalingRateLimit(this.offerRateLimits, client.id, 50)) {
       this.logger.warn(`WebRTC offer rate limit exceeded for socket ${client.id}`);
+      client.emit('signaling_rate_limited', { type: 'offer', retryAfterMs: 1000 });
       return;
     }
 
@@ -607,6 +657,7 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       isScreenShare: isScreen,
       screenTrackId: typeof (data as any)?.screenTrackId === 'string' ? this.sanitizeString((data as any).screenTrackId, 100) : undefined,
       screenStreamId: typeof (data as any)?.screenStreamId === 'string' ? this.sanitizeString((data as any).screenStreamId, 100) : undefined,
+      screenMid: typeof (data as any)?.screenMid === 'string' ? this.sanitizeString((data as any).screenMid, 50) : undefined,
     });
   }
 
@@ -616,8 +667,10 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
     @MessageBody() data: { targetSocketId: string; answer: any }
   ) {
     if (!this.isSessionActiveAndValid(client)) return;
-    if (!this.checkSignalingRateLimit(this.answerRateLimits, client.id, 10)) {
+    // Scale rate-limit to 50 answers per 5-second window to accommodate 10-peer negotiation bursts
+    if (!this.checkSignalingRateLimit(this.answerRateLimits, client.id, 50)) {
       this.logger.warn(`WebRTC answer rate limit exceeded for socket ${client.id}`);
+      client.emit('signaling_rate_limited', { type: 'answer', retryAfterMs: 1000 });
       return;
     }
 
@@ -732,6 +785,7 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
       isSharing,
       streamId: typeof (data as any)?.streamId === 'string' ? this.sanitizeString((data as any).streamId, 100) : undefined,
       trackId: typeof (data as any)?.trackId === 'string' ? this.sanitizeString((data as any).trackId, 100) : undefined,
+      screenMid: typeof (data as any)?.screenMid === 'string' ? this.sanitizeString((data as any).screenMid, 50) : undefined,
     });
   }
 
@@ -1038,6 +1092,19 @@ export class RoomsGateway implements OnGatewayConnection, OnGatewayDisconnect {
         const state = this.roomStates.get(code);
         if (state?.gameSession) {
           GameEngine.removePlayer(state.gameSession, client.id);
+        }
+
+        if (state && state.activePresenterSocketId === client.id) {
+          this.logger.log(`Active presenter ${client.id} disconnected from room ${code}. Resetting mode to VC.`);
+          state.mode = 'VC';
+          state.previousMode = 'VC';
+          delete state.activePresenterSocketId;
+          delete state.activePresenterName;
+          this.broadcastRoomMode(code);
+          this.server.to(code).emit('remote_screen_status', {
+            senderSocketId: client.id,
+            isSharing: false,
+          });
         }
 
         const participantsList = Array.from(participantsMap.values());

@@ -149,6 +149,16 @@ async function request<T>(
   }
 }
 
+export interface MediaSessionCredentials {
+  mode: 'SFU' | 'P2P';
+  roomCode: string;
+  participantId: string;
+  participantName: string;
+  livekitUrl?: string;
+  livekitToken?: string;
+  iceServers: Array<{ urls: string | string[]; username?: string; credential?: string }>;
+}
+
 export const api = {
   warmup(): void {
     try {
@@ -156,6 +166,23 @@ export const api = {
     } catch {
       // Ignored
     }
+  },
+
+  async getMediaToken(
+    roomCode: string,
+    participantId: string,
+    participantName: string,
+    isHost?: boolean
+  ): Promise<MediaSessionCredentials> {
+    return request<MediaSessionCredentials>('/media/token', {
+      method: 'POST',
+      body: JSON.stringify({
+        roomCode: String(roomCode || '').trim().toUpperCase(),
+        participantId: String(participantId || '').trim(),
+        participantName: String(participantName || '').trim(),
+        isHost: Boolean(isHost),
+      }),
+    });
   },
 
   async createRoom(name: string, personality: string): Promise<{ roomCode: string; name: string; status: string; personality: string }> {

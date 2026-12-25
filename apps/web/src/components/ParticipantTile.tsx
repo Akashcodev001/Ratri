@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Mic, MicOff, VideoOff, Shield, Volume2 } from "lucide-react";
+import { Mic, MicOff, Video, VideoOff, Shield, Volume2 } from "lucide-react";
 
 interface ParticipantTileProps {
   id: string;
@@ -53,8 +53,17 @@ export function ParticipantTile({
     videoEl.play().catch(() => {});
 
     const checkReady = () => {
-      if ((videoEl.videoWidth > 0 && videoEl.videoHeight > 0) || videoEl.currentTime > 0) {
+      const v = videoRef.current;
+      if (!v) return;
+      const activeVideo = stream?.getVideoTracks().find(t => t.enabled && t.readyState !== "ended");
+      if (!activeVideo) {
+        setIsVideoPlaying(false);
+        return;
+      }
+      if ((v.videoWidth > 0 && v.videoHeight > 0) || v.readyState >= 2) {
         setIsVideoPlaying(true);
+      } else if (v.paused && v.srcObject) {
+        v.play().catch(() => {});
       }
     };
 
@@ -62,45 +71,88 @@ export function ParticipantTile({
 
     videoEl.addEventListener("playing", checkReady);
     videoEl.addEventListener("loadeddata", checkReady);
+    videoEl.addEventListener("loadedmetadata", checkReady);
+    videoEl.addEventListener("canplay", checkReady);
     videoEl.addEventListener("timeupdate", checkReady);
     videoEl.addEventListener("resize", checkReady);
 
-    const videoTracks = stream.getVideoTracks();
     const handleUnmute = () => {
-      videoEl.muted = true;
-      videoEl.play().catch(() => {});
-      checkReady();
-      setTimeout(checkReady, 100);
-      setTimeout(checkReady, 300);
+      const v = videoRef.current;
+      if (v) {
+        v.muted = true;
+        if (v.srcObject !== stream) {
+          v.srcObject = stream;
+        }
+        v.play().catch(() => {});
+        checkReady();
+        setTimeout(checkReady, 50);
+        setTimeout(checkReady, 150);
+        setTimeout(checkReady, 300);
+      }
+    };
+    const handleMute = () => {
+      setIsVideoPlaying(false);
     };
     const handleEnded = () => {
       setIsVideoPlaying(false);
     };
 
+    const handleTrackAdded = () => {
+      const v = videoRef.current;
+      if (v) {
+        v.muted = true;
+        if (v.srcObject !== stream) {
+          v.srcObject = stream;
+        }
+        v.play().catch(() => {});
+        checkReady();
+      }
+    };
+
+    const videoTracks = stream.getVideoTracks();
     videoTracks.forEach(t => {
       t.addEventListener("unmute", handleUnmute);
+      t.addEventListener("mute", handleMute);
       t.addEventListener("ended", handleEnded);
     });
 
-    // Fallback polling interval to catch dimension change if events fire early
-    const interval = setInterval(() => {
-      if ((videoEl.videoWidth > 0 && videoEl.videoHeight > 0) || videoEl.currentTime > 0) {
+    stream.addEventListener("addtrack", handleTrackAdded);
+    stream.addEventListener("removetrack", checkReady);
+
+    // Watchdog interval to guard against Chromium frame-deferral under CSS transitions
+    const watchdogInterval = setInterval(checkReady, 150);
+
+    let rvfcId: number | null = null;
+    let isSubscribed = true;
+
+    if (typeof (videoEl as any).requestVideoFrameCallback === "function") {
+      const onFrame = () => {
+        if (!isSubscribed) return;
         setIsVideoPlaying(true);
-      } else if (videoEl.paused) {
-        videoEl.play().catch(() => {});
-      }
-    }, 200);
+        rvfcId = (videoEl as any).requestVideoFrameCallback(onFrame);
+      };
+      rvfcId = (videoEl as any).requestVideoFrameCallback(onFrame);
+    }
 
     return () => {
-      clearInterval(interval);
+      isSubscribed = false;
+      clearInterval(watchdogInterval);
+      if (rvfcId !== null && typeof (videoEl as any).cancelVideoFrameCallback === "function") {
+        (videoEl as any).cancelVideoFrameCallback(rvfcId);
+      }
       videoEl.removeEventListener("playing", checkReady);
       videoEl.removeEventListener("loadeddata", checkReady);
+      videoEl.removeEventListener("loadedmetadata", checkReady);
+      videoEl.removeEventListener("canplay", checkReady);
       videoEl.removeEventListener("timeupdate", checkReady);
       videoEl.removeEventListener("resize", checkReady);
       videoTracks.forEach(t => {
         t.removeEventListener("unmute", handleUnmute);
+        t.removeEventListener("mute", handleMute);
         t.removeEventListener("ended", handleEnded);
       });
+      stream.removeEventListener("addtrack", handleTrackAdded);
+      stream.removeEventListener("removetrack", checkReady);
     };
   }, [stream, hasVideoTrack, videoOn]);
 
@@ -137,8 +189,12 @@ export function ParticipantTile({
             {isLocal && <span className="text-[10px] text-gray-400 font-normal">(You)</span>}
           </div>
           <div className="text-[11px] text-[hsl(var(--text-muted))] flex items-center justify-center gap-1">
-            <VideoOff className="w-3 h-3 text-rose-400" />
-            <span>{videoOn ? "Connecting Video..." : "Camera Off"}</span>
+            {videoOn ? (
+              <Video className="w-3 h-3 text-emerald-400" />
+            ) : (
+              <VideoOff className="w-3 h-3 text-rose-400" />
+            )}
+            <span>{videoOn ? (isVideoPlaying ? "Camera On" : "Connecting Video...") : "Camera Off"}</span>
           </div>
         </div>
       </div>
@@ -160,17 +216,26 @@ export function ParticipantTile({
           playsInline
           muted={true}
           onLoadedMetadata={(e) => {
-            e.currentTarget.muted = true;
-            e.currentTarget.play().catch(() => {});
-            setIsVideoPlaying(true);
+            const v = e.currentTarget;
+            v.muted = true;
+            v.play().catch(() => {});
+            if ((v.videoWidth > 0 && v.videoHeight > 0) || v.readyState >= 2) {
+              setIsVideoPlaying(true);
+            }
           }}
           onCanPlay={(e) => {
-            e.currentTarget.muted = true;
-            e.currentTarget.play().catch(() => {});
-            setIsVideoPlaying(true);
+            const v = e.currentTarget;
+            v.muted = true;
+            v.play().catch(() => {});
+            if ((v.videoWidth > 0 && v.videoHeight > 0) || v.readyState >= 2) {
+              setIsVideoPlaying(true);
+            }
           }}
-          onPlaying={() => {
-            setIsVideoPlaying(true);
+          onPlaying={(e) => {
+            const v = e.currentTarget;
+            if ((v.videoWidth > 0 && v.videoHeight > 0) || v.readyState >= 2) {
+              setIsVideoPlaying(true);
+            }
           }}
           className={`absolute inset-0 w-full h-full object-cover bg-black z-[1] transition-opacity duration-300 ${
             isVideoPlaying ? "opacity-100" : "opacity-0 pointer-events-none"

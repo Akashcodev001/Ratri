@@ -23,9 +23,10 @@ export const getAdminSocket = (): Socket | null => {
     const socketBase = getSocketUrl();
     socket = io(`${socketBase}/admin`, {
       auth: { token },
-      transports: ['websocket', 'polling'],
+      transports: ['polling', 'websocket'],
       reconnectionAttempts: 5,
       reconnectionDelay: 1000,
+      reconnectionDelayMax: 5000,
     });
   }
 

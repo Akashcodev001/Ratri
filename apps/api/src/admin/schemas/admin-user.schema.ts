@@ -6,7 +6,7 @@ export type AdminUserDocument = AdminUser & Document;
 
 @Schema({ timestamps: true })
 export class AdminUser {
-  @Prop({ required: true, unique: true, lowercase: true, trim: true, index: true })
+  @Prop({ required: true, unique: true, lowercase: true, trim: true })
   email: string;
 
   @Prop({ required: true, trim: true })
@@ -42,4 +42,3 @@ export class AdminUser {
 }
 
 export const AdminUserSchema = SchemaFactory.createForClass(AdminUser);
-AdminUserSchema.index({ email: 1 });
