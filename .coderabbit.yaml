@@ -1,0 +1,127 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+
+language: "en-US"
+
+tone_instructions: "Be direct, technical, and concise. Prioritize correctness bugs, security/authorization gaps, WebRTC/Socket.IO races, MongoDB atomicity, and real performance regressions over style nitpicks."
+
+reviews:
+  profile: "chill"
+  request_changes_workflow: false
+  high_level_summary: true
+  high_level_summary_in_walkthrough: false
+  poem: false
+  collapse_walkthrough: false
+  changed_files_summary: true
+  sequence_diagrams: true
+  estimate_code_review_effort: true
+  enable_prompt_for_ai_agents: true
+  abort_on_close: true
+
+  auto_review:
+    enabled: true
+    auto_incremental_review: true
+    auto_pause_after_reviewed_commits: 5
+    drafts: false
+    base_branches:
+      - "^main$"
+
+  path_filters:
+    - "!**/node_modules/**"
+    - "!**/dist/**"
+    - "!**/build/**"
+    - "!**/.turbo/**"
+    - "!**/coverage/**"
+    - "!pnpm-lock.yaml"
+    - "!**/*.tsbuildinfo"
+    - "!**/*.webp"
+    - "!**/*.png"
+    - "!**/*.jpg"
+    - "!**/*.jpeg"
+    - "!**/*.fbx"
+    - "!**/*.glb"
+    - "!apps/web/public/sitemap.xml"
+    - "!.agents/**"
+    - "!.impeccable/**"
+    - "!graphify-out/**"
+    - "!security/**"
+    - "!modelss/**"
+    - "apps/**"
+    - "packages/**"
+    - ".github/**"
+    - "docker-compose*.yml"
+    - ".coderabbit.yaml"
+    - ".coderabbit/instructions/**"
+    - "docs/CODERABBIT_SETUP.md"
+
+  path_instructions:
+    - path: "apps/web/src/**/*.{ts,tsx}"
+      instructions: |
+        Apply Ratri frontend React 19 + TypeScript standards. Focus on stale closures, effect dependency bugs, missing cleanup (timers, listeners, WebGL/Three.js disposal, MediaStream tracks), race conditions on async room transitions, unsafe type assertions, missing error/loading/empty states, and real WCAG 2.2 accessibility regressions. Do not flag intentional inline `style` tokens used for the 4 room themes or valid `useEffect` usage.
+    - path: "apps/web/src/{routes/Room.tsx,services/media/**,components/room/**,components/ParticipantTile.tsx}"
+      instructions: |
+        Treat WebRTC and media lifecycle defects as high severity. Check RTCPeerConnection ownership per peer, transceiver sendrecv/replaceTrack symmetry, ICE candidate queueing/draining, offer collisions, camera/screen-share track separation, duplicate listeners, unreleased MediaStreamTrack cleanup, and stuck connecting/black-video states across repeated toggles, join/leave/rejoin, and multi-participant calls. Never propose speculative timeouts as a substitute for fixing the root race condition.
+    - path: "apps/web/src/{components/character/**,components/hero/**}"
+      instructions: |
+        Check Three.js / React Three Fiber resource disposal (geometries, materials, textures, animation frames), WebGL context leaks, `prefers-reduced-motion` handling, resting `will-change` misuse, and pointer/touch interaction safety. Preserve the custom behind-player 3D mascot composition.
+    - path: "apps/api/src/**/*.ts"
+      instructions: |
+        Apply Ratri NestJS 12 backend standards. Verify DTO validation (`class-validator` / `zod`), trust-boundary authorization, ownership checks, safe exception handling (no secret/stack leaks), correct HTTP status codes, `@nestjs/throttler` coverage on sensitive endpoints, and proper `OnModuleDestroy` cleanup of intervals/handles.
+    - path: "apps/api/src/{rooms/rooms.gateway.ts,admin/gateways/admin.gateway.ts}"
+      instructions: |
+        Treat Socket.IO gateway code as security-critical and authoritative. Check handshake JWT auth, room membership verification on every event, payload validation (never trust client-supplied socket IDs, roles, or room codes), `checkSignalingRateLimit` coverage, cross-room signal isolation, duplicate/stale listener safety, disconnect cleanup, and broadcast scoping (room vs socket vs global).
+    - path: "apps/api/src/**/schemas/*.ts"
+      instructions: |
+        Check Mongoose 9 schema safety: avoid duplicate index definitions (both `index: true` and `schema.index()`), confirm TTL expiry indexes (`purgeAt`), enforce uniqueness constraints, prevent sensitive field exposure (e.g., `passwordHash`) in queries/projections, and verify atomic updates for room capacity (`maxParticipants`), host handoff (`hostVersion`), and expiry transitions.
+    - path: "apps/api/src/{auth/**,admin/guards/**,admin/decorators/**,admin/services/admin-auth.service.ts,main.ts,media/**}"
+      instructions: |
+        Focus on authentication, RBAC, IDOR, JWT signing/verification, `TRUST_PROXY` hop validation, CORS origin matching, Helmet CSP directives, secret exposure, and LiveKit token scoping (least privilege, short TTL, exact room grant).
+    - path: "packages/**/*.{ts,tsx}"
+      instructions: |
+        Verify shared `@ratri/types` and `@ratri/validation` contracts stay backwards-compatible with both `apps/web` and `apps/api`, and Socket.IO/DTO schemas match actual runtime payloads.
+    - path: "apps/api/**/*.{spec,e2e-spec}.ts"
+      instructions: |
+        Review tests for meaningful assertions on real security, concurrency, expiry, camera, and screen-share invariants — avoid brittle mocks that hide authorization or race-condition bugs.
+    - path: ".github/workflows/**"
+      instructions: |
+        Check least-privilege `permissions`, pinned action versions, no secret interpolation into shell commands, deterministic lockfile installs, and coverage of lint, typecheck, test, build, and SEO checks.
+
+  tools:
+    oxc:
+      enabled: true
+    gitleaks:
+      enabled: true
+    semgrep:
+      enabled: true
+    actionlint:
+      enabled: true
+    hadolint:
+      enabled: true
+    yamllint:
+      enabled: true
+
+chat:
+  auto_reply: true
+
+knowledge_base:
+  opt_out: false
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - files: ".coderabbit/instructions/frontend-react-typescript.md"
+        applyTo: "apps/web/src/**/*.{ts,tsx}"
+      - files: ".coderabbit/instructions/backend-nestjs.md"
+        applyTo: "apps/api/src/**/*.ts"
+      - files: ".coderabbit/instructions/realtime-socketio.md"
+        applyTo: "apps/api/src/rooms/rooms.gateway.ts,apps/api/src/admin/gateways/admin.gateway.ts,apps/web/src/routes/Room.tsx,apps/web/src/admin/services/adminSocket.ts"
+      - files: ".coderabbit/instructions/webrtc-media.md"
+        applyTo: "apps/web/src/routes/Room.tsx,apps/web/src/services/media/**,apps/web/src/components/room/**,apps/web/src/components/ParticipantTile.tsx,apps/api/src/media/**"
+      - files: ".coderabbit/instructions/database-mongodb.md"
+        applyTo: "apps/api/src/**/schemas/*.ts,apps/api/src/rooms/rooms.service.ts,apps/api/src/admin/services/**/*.ts"
+      - files: ".coderabbit/instructions/security-authentication.md"
+        applyTo: "apps/api/src/auth/**,apps/api/src/admin/**,apps/api/src/main.ts,apps/api/src/media/**,apps/api/src/rooms/rooms.gateway.ts,apps/web/src/admin/**"
+      - files: ".coderabbit/instructions/performance.md"
+        applyTo: "apps/web/src/**/*.{ts,tsx},apps/api/src/**/*.ts"
+      - files: ".coderabbit/instructions/accessibility.md"
+        applyTo: "apps/web/src/**/*.{ts,tsx}"
+      - files: ".coderabbit/instructions/testing.md"
+        applyTo: "apps/api/src/**/*.spec.ts,apps/api/test/**/*.ts"

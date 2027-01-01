@@ -82,12 +82,15 @@ security/
 # Documentation & Internal Notes
 docs/*
 !docs/tools/
+!docs/CODERABBIT_SETUP.md
 
-# Markdown Files & Reports (Only README.md is pushed to GitHub, all other .md files are ignored)
+# Markdown Files & Reports (Only README.md and CodeRabbit rules/setup are pushed)
 *.md
 **/*.md
 !README.md
 !**/README.md
+!.coderabbit/instructions/*.md
+!docs/CODERABBIT_SETUP.md
 # Generated local audit reports
 SEO_DEPLOYMENT_REPORT.md
 
