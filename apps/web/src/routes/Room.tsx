@@ -61,7 +61,7 @@ import {
   ROOM_THEME_STORAGE_KEY,
   type RoomThemeId,
 } from "../components/room/roomThemes";
-import watchSceneBackdrop from "../assets/ratri-watch-scene.jpg";
+import watchSceneBackdrop from "../assets/ratri-watch-scene.webp";
 import { io, Socket } from "socket.io-client";
 import { api, type MediaSessionCredentials } from "../services/api";
 import { SFUMediaClient } from "../services/media/SFUMediaClient";
@@ -149,6 +149,7 @@ function DraggablePip({ children, initialClass, label, style }: DraggablePipProp
   const [position, setPosition] = useState({ x: 0, y: 0 });
   const [isDragging, setIsDragging] = useState(false);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const activePointerIdRef = useRef<number | null>(null);
   const dragRef = useRef<{ startX: number; startY: number; posX: number; posY: number }>({
     startX: 0,
     startY: 0,
@@ -156,8 +157,28 @@ function DraggablePip({ children, initialClass, label, style }: DraggablePipProp
     posY: 0,
   });
 
-  const handleMouseDown = (e: React.MouseEvent) => {
+  const endDrag = (el?: HTMLDivElement | null) => {
+    const pid = activePointerIdRef.current;
+    if (el && pid !== null) {
+      try {
+        if (el.hasPointerCapture(pid)) el.releasePointerCapture(pid);
+      } catch {
+        // Ignore lost-capture release errors
+      }
+    }
+    activePointerIdRef.current = null;
+    setIsDragging(false);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === "mouse") return;
     e.preventDefault();
+    activePointerIdRef.current = e.pointerId;
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Ignore unsupported capture
+    }
     setIsDragging(true);
     dragRef.current = {
       startX: e.clientX,
@@ -167,61 +188,56 @@ function DraggablePip({ children, initialClass, label, style }: DraggablePipProp
     };
   };
 
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      if (!isDragging || !containerRef.current) return;
-      const dx = e.clientX - dragRef.current.startX;
-      const dy = e.clientY - dragRef.current.startY;
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (!isDragging || activePointerIdRef.current !== e.pointerId || !containerRef.current) return;
+    const dx = e.clientX - dragRef.current.startX;
+    const dy = e.clientY - dragRef.current.startY;
 
-      const parent = containerRef.current.parentElement;
-      if (parent) {
-        const parentRect = parent.getBoundingClientRect();
-        const elemRect = containerRef.current.getBoundingClientRect();
+    const parent = containerRef.current.parentElement;
+    if (parent) {
+      const parentRect = parent.getBoundingClientRect();
+      const elemRect = containerRef.current.getBoundingClientRect();
 
-        const maxDeltaRight = parentRect.right - elemRect.right;
-        const maxDeltaLeft = parentRect.left - elemRect.left;
-        const maxDeltaBottom = parentRect.bottom - elemRect.bottom;
-        const maxDeltaTop = parentRect.top - elemRect.top;
+      const maxDeltaRight = parentRect.right - elemRect.right;
+      const maxDeltaLeft = parentRect.left - elemRect.left;
+      const maxDeltaBottom = parentRect.bottom - elemRect.bottom;
+      const maxDeltaTop = parentRect.top - elemRect.top;
 
-        const clampedX = Math.min(Math.max(dx, maxDeltaLeft), maxDeltaRight) + dragRef.current.posX;
-        const clampedY = Math.min(Math.max(dy, maxDeltaTop), maxDeltaBottom) + dragRef.current.posY;
+      const clampedX = Math.min(Math.max(dx, maxDeltaLeft), maxDeltaRight) + dragRef.current.posX;
+      const clampedY = Math.min(Math.max(dy, maxDeltaTop), maxDeltaBottom) + dragRef.current.posY;
 
-        setPosition({ x: clampedX, y: clampedY });
-      } else {
-        setPosition({
-          x: dragRef.current.posX + dx,
-          y: dragRef.current.posY + dy,
-        });
-      }
-    };
-
-    const handleMouseUp = () => {
-      setIsDragging(false);
-    };
-
-    if (isDragging) {
-      window.addEventListener("mousemove", handleMouseMove);
-      window.addEventListener("mouseup", handleMouseUp);
+      setPosition({ x: clampedX, y: clampedY });
+    } else {
+      setPosition({
+        x: dragRef.current.posX + dx,
+        y: dragRef.current.posY + dy,
+      });
     }
-    return () => {
-      window.removeEventListener("mousemove", handleMouseMove);
-      window.removeEventListener("mouseup", handleMouseUp);
-    };
-  }, [isDragging]);
+  };
+
+  useEffect(() => {
+    const clear = () => endDrag(containerRef.current);
+    window.addEventListener("blur", clear);
+    return () => window.removeEventListener("blur", clear);
+  }, []);
 
   return (
     <div
       ref={containerRef}
-      style={{ transform: `translate3d(${position.x}px, ${position.y}px, 0)`, ...style }}
+      style={{ transform: `translate3d(${position.x}px, ${position.y}px, 0)`, touchAction: "none", ...style }}
       className={`absolute z-30 transition-transform ${initialClass} ${isDragging ? 'cursor-grabbing scale-105 shadow-2xl z-50' : 'cursor-grab'}`}
-      onMouseDown={handleMouseDown}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={(e) => endDrag(e.currentTarget)}
+      onPointerCancel={(e) => endDrag(e.currentTarget)}
+      onLostPointerCapture={() => endDrag()}
     >
-      <div className="absolute top-1.5 left-2 right-2 bg-black/80 backdrop-blur-xs text-white text-[10px] font-bold px-2 py-0.5 rounded flex items-center justify-between select-none z-10 pointer-events-none">
+      <div className="absolute top-1.5 left-2 right-2 bg-black/80 backdrop-blur-xs text-white text-[11px] font-semibold px-2 py-0.5 rounded flex items-center justify-between select-none z-10 pointer-events-none">
         <div className="flex items-center gap-1.5">
-          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
           <span>{label}</span>
         </div>
-        <GripHorizontal className="w-3 h-3 text-gray-400" />
+        <GripHorizontal className="w-3.5 h-3.5 text-gray-300" />
       </div>
       {children}
     </div>
@@ -2848,7 +2864,7 @@ export function Room() {
                 className="flex-1 min-h-0 flex flex-col items-center justify-center rounded-[22px] relative overflow-hidden bg-[#0B0E15] transition-[border-color,box-shadow] duration-300"
                 style={{
                   border: `1.5px solid ${roomTheme.stageBorder}`,
-                  boxShadow: `0 28px 80px -30px rgba(0,0,0,0.85), 0 0 48px -22px ${roomTheme.accentSoft}`,
+                  boxShadow: `0 28px 72px -28px rgba(0,0,0,0.88), 0 8px 24px -18px ${roomTheme.accentSoft}`,
                 }}
               >
             {/* Subtle GPU-only ambient glow framing the participant grid (static under reduced motion) */}
@@ -3241,6 +3257,7 @@ export function Room() {
                         src={watchSceneBackdrop}
                         alt=""
                         aria-hidden="true"
+                        loading="lazy"
                         className="absolute inset-0 w-full h-full object-cover object-center opacity-35 scale-[1.02] pointer-events-none select-none"
                       />
                       <div

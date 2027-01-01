@@ -37,20 +37,19 @@ export function useLenisScroll(containerRef: React.RefObject<HTMLElement | null>
     const refreshTimer = window.setTimeout(() => ScrollTrigger.refresh(), 300);
 
     const ctx = gsap.context(() => {
-      // Staggered editorial reveals
+      // Staggered editorial reveals (keep opacity: 1 at rest so text is never hidden from users/bots)
       gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach((el) => {
         gsap.fromTo(
           el,
-          { y: 26, opacity: 0 },
+          { y: 18 },
           {
             y: 0,
-            opacity: 1,
-            duration: 0.72,
+            duration: 0.68,
             ease: 'power3.out',
             clearProps: 'transform',
             scrollTrigger: {
               trigger: el,
-              start: 'top 88%',
+              start: 'top 92%',
               once: true,
             },
           }

@@ -28,7 +28,7 @@ export const AVAILABLE_GAMES: {
     badge: "Pop Culture Quiz",
     description: "Speed quiz on movies, music, gaming & tech. Earn streak bonuses!",
     icon: Trophy,
-    colorClass: "from-purple-900/40 via-indigo-950/50 to-blue-900/40 border-purple-500/40 hover:border-purple-400",
+    colorClass: "from-slate-900/90 via-zinc-900/90 to-rose-950/60 border-white/15 hover:border-rose-400/60",
   },
   {
     id: "word-dash",
@@ -81,7 +81,7 @@ export function GameStage({
       <div className="w-full h-full flex flex-col justify-between p-4 sm:p-6 bg-gradient-to-b from-neutral-900 via-neutral-950 to-black text-white rounded-2xl border border-white/10 relative overflow-y-auto shadow-2xl custom-scrollbar">
         <div className="flex flex-col items-center text-center space-y-2 mb-4">
           <div className="w-12 h-12 rounded-2xl bg-[hsl(var(--accent))/0.2] border border-[hsl(var(--accent))] flex items-center justify-center shadow-xl animate-pulse">
-            <Gamepad2 className="w-6 h-6 text-[hsl(var(--accent))]" />
+            <Gamepad2 className="w-6 h-6 text-[hsl(var(--accent-text))]" />
           </div>
           <h2 className="text-xl font-extrabold tracking-tight">Select Room Multiplayer Game 🎮</h2>
           <p className="text-xs text-gray-400 max-w-md">
@@ -177,7 +177,7 @@ export function GameStage({
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold uppercase tracking-wider text-gray-300 flex items-center gap-1.5">
-                <Gamepad2 className="w-4 h-4 text-[hsl(var(--accent))]" />
+                <Gamepad2 className="w-4 h-4 text-[hsl(var(--accent-text))]" />
                 Select Game Mode ({AVAILABLE_GAMES.length} Available):
               </span>
               <span className="text-[11px] text-gray-400 font-mono">Host can switch games anytime</span>
@@ -194,7 +194,7 @@ export function GameStage({
                     onClick={() => onCreateGame && onCreateGame(game.id)}
                     className={`p-2.5 rounded-xl border text-left flex flex-col justify-between space-y-1.5 transition-all cursor-pointer relative ${
                       isSelected
-                        ? "bg-gradient-to-br from-[hsl(var(--accent))/0.3] to-purple-900/40 border-[hsl(var(--accent))] text-white shadow-lg ring-2 ring-[hsl(var(--accent))/0.5] scale-[1.02]"
+                        ? "bg-gradient-to-br from-[hsl(var(--accent))/0.24] to-[hsl(var(--surface-elevated))] border-[hsl(var(--accent))] text-white shadow-lg ring-2 ring-[hsl(var(--accent))/0.5]"
                         : "bg-white/5 border-white/10 text-gray-300 hover:bg-white/10 hover:border-white/25"
                     }`}
                   >
@@ -203,14 +203,14 @@ export function GameStage({
                         <IconComponent className="w-3.5 h-3.5" />
                       </div>
                       {isSelected && (
-                        <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500 text-black flex items-center gap-0.5 shadow">
-                          <Check className="w-2.5 h-2.5 stroke-[3]" /> ACTIVE
+                        <span className="text-[11px] font-bold px-1.5 py-0.5 rounded bg-emerald-400 text-black flex items-center gap-0.5 shadow">
+                          <Check className="w-3 h-3 stroke-[2.5]" /> ACTIVE
                         </span>
                       )}
                     </div>
                     <div>
                       <h4 className="text-xs font-bold leading-tight">{game.name}</h4>
-                      <p className="text-[10px] text-gray-400 line-clamp-1">{game.badge}</p>
+                      <p className="text-[11px] text-gray-300 line-clamp-1">{game.badge}</p>
                     </div>
                   </button>
                 );
@@ -292,8 +292,8 @@ export function GameStage({
 
             {/* Emoji Code Banner if Present */}
             {currentQuestion.emojiCode && (
-              <div className="p-4 rounded-xl bg-gradient-to-r from-purple-900/40 to-pink-900/40 border border-purple-500/30 text-center">
-                <span className="text-4xl tracking-widest animate-bounce inline-block">
+              <div className="p-4 rounded-xl bg-white/[0.04] border border-white/15 text-center">
+                <span className="text-4xl tracking-widest inline-block transition-transform duration-300">
                   {currentQuestion.emojiCode}
                 </span>
               </div>
@@ -368,7 +368,7 @@ export function GameStage({
       {/* Live Players Footer Bar */}
       <div className="pt-3 border-t border-white/10 flex items-center justify-between text-xs text-gray-400">
         <div className="flex items-center gap-1.5">
-          <Users className="w-3.5 h-3.5 text-[hsl(var(--accent))]" />
+          <Users className="w-3.5 h-3.5 text-[hsl(var(--accent-text))]" />
           <span>{gameSession.players.length} Players connected</span>
         </div>
         {gameSession.spectators.length > 0 && (

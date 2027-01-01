@@ -91,8 +91,10 @@ docs/*
 # Generated local audit reports
 SEO_DEPLOYMENT_REPORT.md
 
-# Local agent/skill configs
+# Local agent/skill configs & audit caches
 .agents/
+.impeccable/
+**/.impeccable/
 
 # Raw 3D source files (do not push large Blender/source exports)
 modelss/
@@ -108,9 +110,16 @@ apps/web/public/models/male-casual.glb
 apps/web/public/models/female-casual.glb
 apps/web/public/models/custom/BreathingIdle.fbx
 apps/web/public/models/custom/metalic.png
+apps/web/public/models/custom/base.png
+apps/web/public/models/custom/normal.png
+apps/web/public/models/custom/roughness.png
 apps/web/src/assets/ratri-3d-male.jpg
 apps/web/src/assets/ratri-3d-female.jpg
 apps/web/src/assets/ratri-human-tablet.jpg
+apps/web/src/assets/ratri-friends-watch.jpg
+apps/web/src/assets/ratri-screenshare-desk.jpg
+apps/web/src/assets/ratri-voice-scene.jpg
+apps/web/src/assets/ratri-watch-scene.jpg
 apps/web/src/components/hero/RatriCharacter3D.tsx
 
 # Local scratch/load-test outputs

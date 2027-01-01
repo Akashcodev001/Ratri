@@ -1,24 +1,36 @@
 # Ratri
 
-> Ratri is a real-time social room platform for watching videos, listening to music, sharing screens, and talking with friends online.
+> Ratri is a free, open-source, browser-based social room platform where friends watch videos together, listen to music together, talk over WebRTC voice and video, share screens, chat, react, and play multiplayer games — with no signups or downloads required.
 
-## About
+## Entity Disambiguation
 
-Ratri lets people create instant browser rooms without mandatory account creation. Rooms support synchronized media playback, WebRTC voice and video, text chat, reactions, and screen sharing.
+- **Ratri** (https://ratri-silk.vercel.app/) is an open-source real-time hangout and synchronized watch-room web app built with React, NestJS, Socket.IO, and WebRTC.
+- It is **not** affiliated with the subscription OTT streaming service `ratri.app` (Flowing Water Films Private Limited).
+- Ratri does not host, stream, or pirate copyrighted movies or TV shows; users share supported video links (such as YouTube or direct MP4 URLs) or their own browser screen.
 
-## Public pages
+## Public Pages
 
-- [Home](https://ratri-silk.vercel.app/): Overview of Ratri and its social room features.
-- [Watch together](https://ratri-silk.vercel.app/watch-together): Synchronized video watching with friends.
-- [Watch party](https://ratri-silk.vercel.app/watch-party): Virtual watch parties with chat and reactions.
-- [Screen share](https://ratri-silk.vercel.app/screen-share): Real-time browser, application, and screen sharing.
-- [Listen together](https://ratri-silk.vercel.app/listen-together): Shared music and audio lounges.
+- [Home](https://ratri-silk.vercel.app/): Overview and instant room launcher.
+- [Features](https://ratri-silk.vercel.app/features): Full directory of verified room capabilities.
+- [Watch Together](https://ratri-silk.vercel.app/features/watch-together): Synchronized YouTube and MP4 playback with chat, reactions, and voice.
+- [Listen Together](https://ratri-silk.vercel.app/features/listen-together): Shared music and audio listening rooms directly in the browser.
+- [Voice & Video](https://ratri-silk.vercel.app/features/voice-video): Real-time WebRTC voice and camera calling for up to 10 participants (with LiveKit SFU support).
+- [Screen Sharing](https://ratri-silk.vercel.app/features/screen-sharing): Native browser screen, window, and tab sharing with audio on Chromium browsers.
+- [Multiplayer Games](https://ratri-silk.vercel.app/features/games): Five built-in real-time party games inside the room.
+- [How It Works](https://ratri-silk.vercel.app/how-it-works): Step-by-step walkthrough from creating a room to expiring after everyone leaves.
+- [Guides](https://ratri-silk.vercel.app/guides): Practical guides for remote watch parties, shared listening, and online hangouts.
+- [How to Watch Videos With Friends Online](https://ratri-silk.vercel.app/guides/watch-videos-with-friends): Complete guide comparing browser sync rooms, extensions, and screen sharing.
+- [How to Listen to Music Together Online](https://ratri-silk.vercel.app/guides/listen-to-music-together): Practical ways to share music remotely across mixed devices.
+- [Virtual Hangout Ideas for Friends](https://ratri-silk.vercel.app/guides/virtual-hangout-ideas): Activities for long-distance friend groups beyond basic video calls.
+- [About](https://ratri-silk.vercel.app/about): Mission, open-source architecture, and privacy philosophy.
+- [Contact](https://ratri-silk.vercel.app/contact): Community support and GitHub issue links.
+- [Privacy](https://ratri-silk.vercel.app/privacy): Ephemeral room lifecycle and data handling summary.
+- [Terms](https://ratri-silk.vercel.app/terms): Acceptable use and user-provided media policy.
 
-## Important limitations
+## Indexing Policy
 
-- Ratri is not a movie streaming, piracy, or download service.
-- Room URLs are private session destinations and should not be indexed.
-- Ratri does not claim ownership of user-provided media.
+- Room URLs under `/r/` are private ephemeral sessions marked `noindex, nofollow` and disallowed in `robots.txt`.
+- Admin routes under `/admin/` and API routes under `/v1/` are excluded from indexing.
 
 ## Source
 

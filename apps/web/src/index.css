@@ -14,9 +14,10 @@
     --text-secondary: 220 15% 30%;
     --text-muted: 220 15% 40%;
     
-    /* Energetic Coral/Crimson Accent */
-    --accent: 350 100% 60%;
-    --accent-hover: 350 100% 53%;
+    /* Energetic Crimson Accent (WCAG AA >= 5.2:1 with white text) */
+    --accent: 346 78% 48%;
+    --accent-hover: 346 80% 42%;
+    --accent-text: 346 78% 40%;
     --accent-foreground: 0 0% 100%;
     
     --radius: 0.75rem;
@@ -31,11 +32,12 @@
     --border: 224 15% 17%;
     --border-strong: 224 15% 26%;
     --text: 210 20% 98%;
-    --text-secondary: 215 12% 70%;
-    --text-muted: 215 15% 65%;
+    --text-secondary: 215 14% 76%;
+    --text-muted: 215 16% 72%;
     
-    --accent: 350 100% 60%;
-    --accent-hover: 350 100% 65%;
+    --accent: 346 78% 48%;
+    --accent-hover: 346 78% 54%;
+    --accent-text: 346 100% 71%;
     --accent-foreground: 0 0% 100%;
   }
 
@@ -181,22 +183,37 @@
   }
 }
 
-/* Hide all scrollbars globally (Webkit, Firefox, IE/Edge) while retaining scroll functionality */
-::-webkit-scrollbar,
-*::-webkit-scrollbar,
-body::-webkit-scrollbar,
-main::-webkit-scrollbar,
-aside::-webkit-scrollbar,
-div::-webkit-scrollbar {
-  display: none !important;
-  width: 0 !important;
-  height: 0 !important;
-  background: transparent !important;
+/* Subtle accessible scrollbars globally; opt-in .no-scrollbar strictly for horizontal pill strips */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(var(--border-strong)) transparent;
 }
 
-html, body, *, .no-scrollbar {
-  -ms-overflow-style: none !important;
-  scrollbar-width: none !important;
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: hsl(var(--border-strong) / 0.75);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: hsl(var(--text-muted) / 0.75);
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 /* Reduced-motion safety: ensure GSAP ScrollTrigger reveal targets remain immediately visible */

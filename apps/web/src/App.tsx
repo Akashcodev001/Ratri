@@ -13,6 +13,14 @@ import { AdminAuthProvider } from "./admin/context/AdminAuthContext";
 const Home = React.lazy(() => import("./routes/Home").then(m => ({ default: m.Home })));
 const Room = React.lazy(() => import("./routes/Room").then(m => ({ default: m.Room })));
 const Features = React.lazy(() => import("./routes/Features").then(m => ({ default: m.Features })));
+const FeatureDetailPage = React.lazy(() => import("./routes/FeatureDetailPage").then(m => ({ default: m.FeatureDetailPage })));
+const GuidesIndexPage = React.lazy(() => import("./routes/GuidesPage").then(m => ({ default: m.GuidesIndexPage })));
+const GuideDetailPage = React.lazy(() => import("./routes/GuidesPage").then(m => ({ default: m.GuideDetailPage })));
+const HowItWorksPage = React.lazy(() => import("./routes/InfoPage").then(m => ({ default: m.HowItWorksPage })));
+const AboutPage = React.lazy(() => import("./routes/InfoPage").then(m => ({ default: m.AboutPage })));
+const ContactPage = React.lazy(() => import("./routes/InfoPage").then(m => ({ default: m.ContactPage })));
+const PrivacyPage = React.lazy(() => import("./routes/InfoPage").then(m => ({ default: m.PrivacyPage })));
+const TermsPage = React.lazy(() => import("./routes/InfoPage").then(m => ({ default: m.TermsPage })));
 const NotFound = React.lazy(() => import("./routes/NotFound").then(m => ({ default: m.NotFound })));
 
 // Admin Lazy Routes
@@ -198,6 +206,70 @@ const router = createBrowserRouter([
         element: (
           <SmartSuspense fallback={<HomeSkeleton />}>
             <Features />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "/features/:slug",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <FeatureDetailPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "/guides",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <GuidesIndexPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "/guides/:slug",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <GuideDetailPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "/how-it-works",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <HowItWorksPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "/about",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <AboutPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "/contact",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <ContactPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "/privacy",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <PrivacyPage />
+          </SmartSuspense>
+        ),
+      },
+      {
+        path: "/terms",
+        element: (
+          <SmartSuspense fallback={<HomeSkeleton />}>
+            <TermsPage />
           </SmartSuspense>
         ),
       },

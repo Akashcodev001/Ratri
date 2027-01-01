@@ -77,7 +77,7 @@ export function HeroActions({
             >
               <Icon
                 className={`w-3.5 h-3.5 shrink-0 ${
-                  active ? 'text-[hsl(var(--accent))]' : 'text-[hsl(var(--text-muted))]'
+                  active ? 'text-[hsl(var(--accent-text))]' : 'text-[hsl(var(--text-muted))]'
                 }`}
                 strokeWidth={1.75}
                 aria-hidden="true"

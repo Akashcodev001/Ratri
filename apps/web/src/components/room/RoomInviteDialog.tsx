@@ -86,14 +86,14 @@ export function RoomInviteDialog({
               readOnly
               value={inviteUrl}
               onFocus={(e) => e.currentTarget.select()}
-              className="flex-1 min-w-0 bg-transparent px-2.5 text-[13px] font-mono text-[#E5E9F2] focus:outline-none truncate"
+              className="flex-1 min-w-0 bg-transparent px-2.5 text-[13px] font-mono text-[#E5E9F2] focus:outline-none focus-visible:ring-2 focus-visible:ring-white/40 rounded-md truncate"
             />
             <button
               type="button"
               onClick={onCopy}
               className="h-9 px-4 rounded-lg text-[13px] font-semibold text-white inline-flex items-center gap-1.5 transition-[opacity,transform] duration-150 active:scale-[0.97] cursor-pointer shrink-0"
               style={{
-                backgroundColor: copied ? '#10B981' : 'var(--room-accent, #F5365D)',
+                backgroundColor: copied ? '#047857' : 'var(--room-accent, #D81B48)',
               }}
             >
               {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}

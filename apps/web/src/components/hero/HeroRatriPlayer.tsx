@@ -22,8 +22,8 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type { HeroRoomMode } from './HeroActions';
-import watchSceneImg from '../../assets/ratri-watch-scene.jpg';
-import voiceSceneImg from '../../assets/ratri-voice-scene.jpg';
+import watchSceneImg from '../../assets/ratri-watch-scene.webp';
+import voiceSceneImg from '../../assets/ratri-voice-scene.webp';
 
 interface HeroRatriPlayerProps {
   mode: HeroRoomMode;
@@ -41,21 +41,21 @@ function formatTime(sec: number): string {
 }
 
 const PREVIEW_PARTICIPANTS = [
-  { id: 'host', name: 'Host (You)', initials: 'H', color: 'from-[#F5365D] to-[#5B21B6]', mic: false, host: true },
-  { id: 'riya', name: 'Riya', initials: 'R', color: 'from-[#EC4899] to-[#7C3AED]', mic: true, speaking: true },
-  { id: 'aman', name: 'Aman', initials: 'A', color: 'from-[#3B82F6] to-[#1D4ED8]', mic: false },
-  { id: 'neha', name: 'Neha', initials: 'N', color: 'from-[#10B981] to-[#047857]', mic: false },
+  { id: 'host', name: 'Host (You)', initials: 'H', bg: '#B91C47', mic: false, host: true },
+  { id: 'riya', name: 'Riya', initials: 'R', bg: '#BE185D', mic: true, speaking: true },
+  { id: 'aman', name: 'Aman', initials: 'A', bg: '#1D4ED8', mic: false },
+  { id: 'neha', name: 'Neha', initials: 'N', bg: '#047857', mic: false },
 ];
 
 const INITIAL_MESSAGES = [
-  { id: 'm1', sender: 'Riya', time: '10:24 PM', text: 'This scene is insane!' },
-  { id: 'm2', sender: 'Aman', time: '10:25 PM', text: 'Let’s watch the next part together?' },
+  { id: 'm1', sender: 'Riya', time: '10:24', text: 'Great scene!' },
+  { id: 'm2', sender: 'Aman', time: '10:25', text: 'Ready for next?' },
 ];
 
 const MODE_META: Record<HeroRoomMode, { accent: string; badge: string; label: string; img: string }> = {
-  watch: { accent: '#F5365D', badge: 'Synchronized Playback', label: 'Watch Together', img: watchSceneImg },
-  talk: { accent: '#20C997', badge: 'Live Voice & Video', label: 'Voice Lounge', img: voiceSceneImg },
-  chill: { accent: '#8B5CF6', badge: 'Shared Music & Hangout', label: 'Games', img: watchSceneImg },
+  watch: { accent: '#D81B48', badge: 'Synchronized Playback', label: 'Watch Together', img: watchSceneImg },
+  talk: { accent: '#047857', badge: 'Live Voice & Video', label: 'Voice Lounge', img: voiceSceneImg },
+  chill: { accent: '#6D28D9', badge: 'Shared Games & Lounge', label: 'Games', img: watchSceneImg },
 };
 
 /**
@@ -105,8 +105,8 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
     <div
       className="relative w-full rounded-[22px] sm:rounded-[26px] p-[5px] sm:p-[7px] bg-[#0B0D14] select-none"
       style={{
-        border: `1.5px solid color-mix(in srgb, ${meta.accent} 58%, rgba(255,255,255,0.16))`,
-        boxShadow: `0 30px 70px -24px rgba(0,0,0,0.92), 0 0 42px -16px color-mix(in srgb, ${meta.accent} 42%, transparent), inset 0 1px 0 rgba(255,255,255,0.22)`,
+        border: `1.5px solid color-mix(in srgb, ${meta.accent} 55%, rgba(255,255,255,0.16))`,
+        boxShadow: '0 28px 70px -24px rgba(0,0,0,0.92), inset 0 1px 0 rgba(255,255,255,0.2)',
       }}
     >
       {/* Inner Glass Screen */}
@@ -123,7 +123,7 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
             <span className="font-display font-semibold text-white text-[12px] sm:text-[13px] tracking-tight">
               Ratri
             </span>
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.05] border border-white/[0.08] text-[10px] text-[#CBD2DF] font-mono shrink-0">
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-white/[0.05] text-[11px] text-[#CBD2DF] font-mono shrink-0">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
               <span>Preview</span>
             </span>
@@ -132,7 +132,7 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
           <nav aria-label="Player mode preview" className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-full bg-white/[0.04] border border-white/[0.07]">
             {(
               [
-                { id: 'watch', label: 'Watch Together', Icon: Play },
+                { id: 'watch', label: 'Watch', Icon: Play },
                 { id: 'talk', label: 'Listen', Icon: Headphones },
                 { id: 'chill', label: 'Games', Icon: Gamepad2 },
               ] as const
@@ -143,7 +143,7 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
                   key={id}
                   type="button"
                   onClick={() => onModeChange?.(id)}
-                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-medium transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer"
                   style={
                     active
                       ? { backgroundColor: `${meta.accent}33`, color: '#FFFFFF', boxShadow: `inset 0 0 0 1px ${meta.accent}` }
@@ -158,14 +158,14 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
           </nav>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/[0.05] text-[10px] text-[#E5E9F2]">
+            <span className="hidden md:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/[0.05] text-[11px] text-[#E5E9F2]">
               <Users className="w-3 h-3" />4
             </span>
             <button
               type="button"
               onClick={onTriggerCreate}
               aria-label="Open a live room"
-              className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-[10px] text-white cursor-pointer transition-colors"
+              className="hidden sm:inline-flex items-center gap-1 px-2 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.12] text-[11px] text-white cursor-pointer transition-colors"
             >
               <Share2 className="w-2.5 h-2.5" />
               <span className="hidden md:inline">Share</span>
@@ -173,7 +173,7 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
             <button
               type="button"
               onClick={onTriggerCreate}
-              className="px-2.5 py-1 rounded-full text-[10px] font-semibold text-white cursor-pointer transition-transform active:scale-95"
+              className="px-2.5 py-1 rounded-full text-[11px] font-semibold text-white cursor-pointer transition-transform active:scale-95"
               style={{ backgroundColor: meta.accent }}
             >
               Start
@@ -188,8 +188,8 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
             <div
               className="relative aspect-[16/9.6] rounded-xl overflow-hidden bg-[#0E111A]"
               style={{
-                border: `1.5px solid color-mix(in srgb, ${meta.accent} 65%, transparent)`,
-                boxShadow: `0 0 26px -10px color-mix(in srgb, ${meta.accent} 50%, transparent)`,
+                border: `1.5px solid color-mix(in srgb, ${meta.accent} 58%, transparent)`,
+                boxShadow: '0 12px 28px -12px rgba(0,0,0,0.65)',
               }}
             >
               <img
@@ -207,14 +207,14 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
               />
 
               {/* Top-left sync status badge */}
-              <div className="absolute top-2 left-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-[10px] font-medium text-white">
+              <div className="absolute top-2 left-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/70 backdrop-blur-md border border-white/15 text-[12px] font-medium text-white">
                 <span className="w-1.5 h-1.5 rounded-full" style={{ backgroundColor: meta.accent }} />
                 <span>{meta.badge}</span>
               </div>
 
               {/* Floating Emoji Burst */}
               {burstEmoji && (
-                <div className="pointer-events-none absolute right-6 bottom-14 text-3xl animate-bounce">
+                <div className="pointer-events-none absolute right-6 bottom-14 text-3xl animate-float-up">
                   {burstEmoji}
                 </div>
               )}
@@ -260,7 +260,7 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
                       accentColor: meta.accent,
                     }}
                   />
-                  <div className="text-[9px] text-white/80 font-mono tabular-nums">
+                  <div className="text-[11px] text-white/90 font-mono tabular-nums">
                     {formatTime(elapsed)} / {formatTime(TOTAL_SECONDS)}
                   </div>
                 </div>
@@ -281,11 +281,10 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
 
             {/* Bottom Control Dock */}
             <div className="flex items-center justify-between gap-2">
-              <div className="hidden sm:flex items-center gap-2 px-2 py-1 rounded-xl bg-white/[0.04] border border-white/[0.07] min-w-0">
-                <img src={meta.img} alt="" className="w-7 h-5 rounded object-cover shrink-0" />
+              <div className="hidden sm:flex items-center gap-2 px-2 py-1 rounded-xl bg-white/[0.04] min-w-0">
+                <img src={meta.img} alt="" loading="lazy" className="w-7 h-5 rounded object-cover shrink-0" />
                 <div className="min-w-0 leading-tight">
-                  <div className="text-[8px] uppercase tracking-wider text-[#969CAB]">Now Watching</div>
-                  <div className="text-[10px] font-medium text-white truncate">Late-night lounge</div>
+                  <div className="text-[11px] font-medium text-white truncate">Late-night lounge</div>
                 </div>
               </div>
 
@@ -340,13 +339,12 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
 
           {/* Right: Participants Mini-Grid + Live Chat */}
           <div className="hidden sm:flex col-span-4 flex-col gap-2 min-w-0">
-            <div className="rounded-xl bg-[#10131D] border border-white/[0.08] p-2 space-y-1.5">
-              <div className="flex items-center justify-between text-[10px] font-semibold text-white">
+            <div className="rounded-xl bg-[#10131D] p-2 space-y-1.5">
+              <div className="flex items-center justify-between text-[11px] font-semibold text-white">
                 <span className="inline-flex items-center gap-1">
                   <Users className="w-3 h-3" style={{ color: meta.accent }} />
-                  Participants (4)
+                  Room (4)
                 </span>
-                <span className="text-[9px] px-1.5 py-0.5 rounded-full bg-white/[0.06] text-[#CBD2DF]">+ Invite</span>
               </div>
               <div className="grid grid-cols-2 gap-1.5">
                 {PREVIEW_PARTICIPANTS.map((p) => (
@@ -357,12 +355,13 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
                       borderColor: p.speaking ? meta.accent : 'rgba(255,255,255,0.07)',
                     }}
                   >
-                    <div className={`w-6 h-6 rounded-full bg-gradient-to-br ${p.color} text-white text-[9px] font-semibold flex items-center justify-center`}>
+                    <div
+                      className="w-6 h-6 rounded-full text-white text-[11px] font-semibold flex items-center justify-center"
+                      style={{ backgroundColor: p.bg }}
+                    >
                       {p.initials}
                     </div>
-                    <span className="absolute bottom-0.5 left-1 text-[8px] font-medium text-white/90 truncate max-w-[75%]">
-                      {p.name.split(' ')[0]}
-                    </span>
+                    <span className="sr-only">{p.name}</span>
                     <span className="absolute bottom-0.5 right-1">
                       {p.mic ? (
                         <Mic className="w-2.5 h-2.5 text-emerald-400" />
@@ -375,16 +374,16 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
               </div>
             </div>
 
-            <div className="flex-1 rounded-xl bg-[#10131D] border border-white/[0.08] p-2 flex flex-col gap-1.5 min-h-0">
+            <div className="flex-1 rounded-xl bg-[#10131D] p-2 flex flex-col gap-1.5 min-h-0">
               <div className="flex items-center gap-1">
                 <button
                   type="button"
                   onClick={() => setActiveTab('chat')}
-                  className="flex-1 py-1 rounded-full text-[9px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
+                  className="flex-1 py-1 rounded-full text-[11px] font-semibold flex items-center justify-center gap-1 cursor-pointer"
                   style={
                     activeTab === 'chat'
                       ? { backgroundColor: meta.accent, color: '#FFFFFF' }
-                      : { color: '#969CAB' }
+                      : { color: '#CBD2DF' }
                   }
                 >
                   <MessageSquare className="w-2.5 h-2.5" />
@@ -393,14 +392,14 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
                 <button
                   type="button"
                   onClick={() => setActiveTab('reactions')}
-                  className="flex-1 py-1 rounded-full text-[9px] font-semibold cursor-pointer"
+                  className="flex-1 py-1 rounded-full text-[11px] font-semibold cursor-pointer"
                   style={
                     activeTab === 'reactions'
                       ? { backgroundColor: meta.accent, color: '#FFFFFF' }
-                      : { color: '#969CAB' }
+                      : { color: '#CBD2DF' }
                   }
                 >
-                  Reactions
+                  React
                 </button>
               </div>
 
@@ -408,10 +407,9 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
                 <>
                   <div className="flex-1 space-y-1 overflow-hidden">
                     {messages.map((m) => (
-                      <div key={m.id} className="text-[9.5px] leading-snug">
+                      <div key={m.id} className="text-[11px] leading-snug">
                         <span className="font-semibold text-white">{m.sender}</span>{' '}
-                        <span className="text-[#969CAB] text-[8.5px]">{m.time}</span>
-                        <div className="text-[#CBD2DF] truncate">{m.text}</div>
+                        <span className="text-[#CBD2DF] truncate">{m.text}</span>
                       </div>
                     ))}
                   </div>
@@ -420,15 +418,16 @@ export function HeroRatriPlayer({ mode, onModeChange, onTriggerCreate }: HeroRat
                       value={draft}
                       onChange={(e) => setDraft(e.target.value)}
                       placeholder="Say hi…"
-                      className="flex-1 min-w-0 h-6 px-2 rounded-lg bg-[#090C12] border border-white/[0.08] text-[9.5px] text-white placeholder:text-[#7D8798] focus:outline-none focus:border-white/25"
+                      aria-label="Preview chat message"
+                      className="flex-1 min-w-0 h-7 px-2 rounded-lg bg-[#090C12] border border-white/[0.1] text-[11px] text-white placeholder:text-[#969CAB] focus:outline-none focus:border-white/30"
                     />
                     <button
                       type="submit"
                       aria-label="Send preview message"
-                      className="w-6 h-6 rounded-lg flex items-center justify-center text-white shrink-0 cursor-pointer"
+                      className="w-7 h-7 rounded-lg flex items-center justify-center text-white shrink-0 cursor-pointer"
                       style={{ backgroundColor: meta.accent }}
                     >
-                      <Send className="w-2.5 h-2.5" />
+                      <Send className="w-3 h-3" />
                     </button>
                   </form>
                 </>

@@ -58,7 +58,7 @@ export function RealtimeChatSection() {
           >
             <div className="flex items-center justify-between px-5 py-3.5 border-b border-[#E5E2DC] dark:border-white/[0.08] bg-[#FFFFFF] dark:bg-[#161C29]">
               <div className="flex items-center gap-2 text-[14px] font-medium text-[#0D1017] dark:text-white">
-                <MessageSquare className="w-4 h-4 text-[hsl(var(--accent))]" strokeWidth={1.75} aria-hidden="true" />
+                <MessageSquare className="w-4 h-4 text-[hsl(var(--accent-text))]" strokeWidth={1.75} aria-hidden="true" />
                 <span>Room chat</span>
               </div>
               <span className="text-[11px] font-mono text-[#6B7280] dark:text-[#8B95A7]">Sample dialogue</span>

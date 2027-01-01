@@ -97,7 +97,7 @@ export function RatriIntro() {
       <button
         type="button"
         onClick={completeIntro}
-        className="absolute bottom-6 right-6 z-30 px-3.5 py-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[11px] font-mono font-semibold text-neutral-300 hover:text-white transition-all cursor-pointer shadow-md focus:outline-none focus:ring-2 focus:ring-rose-500"
+        className="absolute bottom-6 right-6 z-30 min-h-[40px] px-4 py-2 rounded-full bg-white/10 hover:bg-white/20 border border-white/15 text-[12px] font-mono font-semibold text-neutral-200 hover:text-white transition-all cursor-pointer shadow-md focus:outline-none focus:ring-2 focus:ring-rose-500"
       >
         Skip Intro ↵
       </button>

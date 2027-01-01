@@ -225,7 +225,8 @@ export function RatriWordmark({
       {/* 4. Subtitle Tagline */}
       <p
         ref={taglineRef}
-        className="text-xs sm:text-sm font-bold tracking-[0.35em] text-neutral-400 uppercase opacity-0 transform translate-y-3 font-mono"
+        aria-hidden="true"
+        className="text-xs sm:text-sm font-bold tracking-[0.35em] text-neutral-300 uppercase opacity-0 transform translate-y-3 font-mono pointer-events-none"
       >
         Watch • Talk • Hang Out
       </p>

@@ -144,7 +144,7 @@ export function GamesSection({ onCreateRoom }: GamesSectionProps) {
                   </div>
                   <ArrowRight
                     className={`w-4 h-4 shrink-0 transition-opacity ${
-                      isSelected ? 'opacity-100 text-[hsl(var(--accent))]' : 'opacity-25 text-[#9CA3AF]'
+                      isSelected ? 'opacity-100 text-[hsl(var(--accent-text))]' : 'opacity-25 text-[#9CA3AF]'
                     }`}
                     aria-hidden="true"
                   />
@@ -156,7 +156,7 @@ export function GamesSection({ onCreateRoom }: GamesSectionProps) {
           <div className="lg:col-span-7 rounded-2xl bg-[#10131A] dark:bg-[#131824] border border-[#0D1017]/15 dark:border-white/[0.09] p-6 sm:p-8 text-[#F5F7FA] flex flex-col justify-between gap-8 shadow-[0_24px_64px_-34px_rgba(15,23,42,0.3)] dark:shadow-[0_36px_88px_-36px_rgba(0,0,0,0.82)]">
             <div className="flex items-center justify-between gap-3">
               <div className="inline-flex items-center gap-2 text-[13px] font-medium text-neutral-300">
-                <Gamepad2 className="w-4 h-4 text-[hsl(var(--accent))]" strokeWidth={1.75} aria-hidden="true" />
+                <Gamepad2 className="w-4 h-4 text-[hsl(var(--accent-text))]" strokeWidth={1.75} aria-hidden="true" />
                 <span>{active.category}</span>
               </div>
               <span className="text-[11px] font-mono text-neutral-400 px-2 py-0.5 rounded-md bg-white/[0.05] border border-white/[0.08]">
@@ -164,13 +164,15 @@ export function GamesSection({ onCreateRoom }: GamesSectionProps) {
               </span>
             </div>
 
-            <div className="space-y-4">
-              <div className="w-11 h-11 rounded-xl bg-white/[0.07] border border-white/[0.1] flex items-center justify-center">
-                <ActiveIcon className="w-5 h-5 text-white" strokeWidth={1.75} aria-hidden="true" />
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <span className="w-9 h-9 rounded-lg bg-white/[0.08] border border-white/[0.1] flex items-center justify-center shrink-0">
+                  <ActiveIcon className="w-4 h-4 text-white" strokeWidth={1.75} aria-hidden="true" />
+                </span>
+                <h3 className="font-display text-[26px] sm:text-[30px] font-medium tracking-[-0.02em] text-white">
+                  {active.name}
+                </h3>
               </div>
-              <h3 className="font-display text-[26px] sm:text-[30px] font-medium tracking-[-0.02em] text-white">
-                {active.name}
-              </h3>
               <p className="text-[15px] leading-[1.6] text-neutral-300 max-w-[46ch]">
                 {active.summary}
               </p>

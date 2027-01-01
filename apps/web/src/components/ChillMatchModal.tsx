@@ -205,7 +205,7 @@ export function ChillMatchModal({
 
         {matchingState === "MATCHED" && partnerDetails && (
           <div className="space-y-5 animate-fade-in text-center py-2">
-            <div className="w-12 h-12 rounded-full bg-emerald-500/20 border-2 border-emerald-500 text-emerald-400 flex items-center justify-center text-xl mx-auto shadow-lg animate-bounce">
+            <div className="w-12 h-12 rounded-full bg-emerald-500/20 border-2 border-emerald-500 text-emerald-400 flex items-center justify-center text-xl mx-auto shadow-lg transition-transform duration-300">
               🎉
             </div>
             <div>

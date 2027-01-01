@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Mic, Pause, Play, Volume2, ArrowRight } from 'lucide-react';
-import watchSceneImg from '../../assets/ratri-watch-scene.jpg';
+import watchSceneImg from '../../assets/ratri-watch-scene.webp';
 
 interface WatchTogetherSectionProps {
   onCreateWatchRoom: () => void;

@@ -1,4 +1,4 @@
-import friendsWatchImg from '../../assets/ratri-friends-watch.jpg';
+import friendsWatchImg from '../../assets/ratri-friends-watch.webp';
 
 /**
  * Section 1 — Experience Introduction.

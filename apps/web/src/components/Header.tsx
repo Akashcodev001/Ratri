@@ -92,18 +92,24 @@ export function Header() {
               >
                 Features
               </Link>
-              <a
-                href={isHome ? "#how-it-works" : "/#how-it-works"}
+              <Link
+                to="/guides"
+                className="hover:text-[hsl(var(--text))] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--accent))] rounded"
+              >
+                Guides
+              </Link>
+              <Link
+                to="/how-it-works"
                 className="hover:text-[hsl(var(--text))] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--accent))] rounded"
               >
                 How it works
-              </a>
-              <a
-                href={isHome ? "#faq" : "/#faq"}
+              </Link>
+              <Link
+                to="/about"
                 className="hover:text-[hsl(var(--text))] transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--accent))] rounded"
               >
-                FAQ
-              </a>
+                About
+              </Link>
             </nav>
           )}
 
@@ -156,20 +162,27 @@ export function Header() {
             >
               Features
             </Link>
-            <a
-              href={isHome ? "#how-it-works" : "/#how-it-works"}
+            <Link
+              to="/guides"
+              onClick={() => setMobileMenuOpen(false)}
+              className="block px-3 py-2.5 rounded-lg text-[15px] font-medium text-[hsl(var(--text))] hover:bg-[hsl(var(--surface-elevated))]"
+            >
+              Guides
+            </Link>
+            <Link
+              to="/how-it-works"
               onClick={() => setMobileMenuOpen(false)}
               className="block px-3 py-2.5 rounded-lg text-[15px] font-medium text-[hsl(var(--text))] hover:bg-[hsl(var(--surface-elevated))]"
             >
               How it works
-            </a>
-            <a
-              href={isHome ? "#faq" : "/#faq"}
+            </Link>
+            <Link
+              to="/about"
               onClick={() => setMobileMenuOpen(false)}
               className="block px-3 py-2.5 rounded-lg text-[15px] font-medium text-[hsl(var(--text))] hover:bg-[hsl(var(--surface-elevated))]"
             >
-              FAQ
-            </a>
+              About
+            </Link>
             <button
               type="button"
               onClick={handleCreateClick}

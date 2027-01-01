@@ -1,5 +1,5 @@
-import { ArrowRight, HelpCircle, Tv } from 'lucide-react';
-import { SITE_URL } from '../../config/site';
+import { ArrowRight, HelpCircle } from 'lucide-react';
+import { SiteFooter } from '../layout/SiteFooter';
 
 const JOURNEY_STEPS = [
   {
@@ -111,7 +111,7 @@ export function HowAndWhySections() {
                 key={item.step}
                 className="space-y-3"
               >
-                <span className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-[#E5E7EB] dark:border-white/[0.12] bg-[#FAF9F7] dark:bg-white/[0.04] font-mono tabular-nums text-[12px] font-medium text-[hsl(var(--accent))]">
+                <span className="inline-flex items-center justify-center w-8 h-8 rounded-full border border-[#E5E7EB] dark:border-white/[0.12] bg-[#FAF9F7] dark:bg-white/[0.04] font-mono tabular-nums text-[12px] font-medium text-[hsl(var(--accent-text))]">
                   {item.step}
                 </span>
                 <h3 className="font-display text-[19px] font-medium tracking-[-0.015em] text-[#0D1017] dark:text-white">
@@ -174,7 +174,7 @@ export function HowAndWhySections() {
           >
             <div className="lg:col-span-4 space-y-3">
               <h2 className="font-display font-medium tracking-[-0.025em] text-[26px] sm:text-[30px] text-[#0D1017] dark:text-white flex items-center gap-2.5">
-                <HelpCircle className="w-5 h-5 text-[hsl(var(--accent))] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                <HelpCircle className="w-5 h-5 text-[hsl(var(--accent-text))] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                 <span>Common questions</span>
               </h2>
               <p className="text-[14px] leading-[1.6] text-[#4B5563] dark:text-[#A8B0BE]">
@@ -207,8 +207,8 @@ export function HowAndWhySections() {
       {/* Section 10 — Final CTA (Deep Obsidian Dark) */}
       <FinalCtaBand />
 
-      {/* Section 11 — Expressive Studio Footer */}
-      <LandingFooter />
+      {/* Section 11 — Shared SEO Footer */}
+      <SiteFooter />
     </>
   );
 }
@@ -273,102 +273,4 @@ function FinalCtaBand() {
   );
 }
 
-function LandingFooter() {
-  const year = 2026;
-  return (
-    <footer className="w-full bg-[#07090E] text-[#F5F7FA] border-t border-white/[0.08]">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-10 space-y-14 text-left">
-        <div data-reveal className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-10">
-          <div className="lg:col-span-5 space-y-4">
-            <a
-              href="/"
-              className="inline-flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--accent))] rounded-lg"
-            >
-              <span className="w-8 h-8 rounded-lg bg-[hsl(var(--accent))] text-white flex items-center justify-center shadow-sm">
-                <Tv className="w-4 h-4 fill-current text-white" aria-hidden="true" />
-              </span>
-              <span className="font-display font-semibold text-[18px] tracking-[-0.02em] text-white">
-                Ratri
-              </span>
-            </a>
-            <p className="text-[14px] leading-[1.65] text-neutral-400 max-w-sm">
-              Real-time social rooms to watch videos, talk over voice and video,
-              share screens, and play games with friends directly in your browser.
-            </p>
-          </div>
 
-          <div className="lg:col-span-2 lg:col-start-7 space-y-3 border-t lg:border-t-0 lg:border-l border-white/[0.08] pt-6 lg:pt-0 lg:pl-8">
-            <h3 className="text-[13px] font-medium text-white">Product</h3>
-            <ul className="space-y-2.5 text-[14px] text-neutral-400">
-              <li><a href="/features" className="hover:text-white transition-colors">Features</a></li>
-              <li><a href="#how-it-works" className="hover:text-white transition-colors">How it works</a></li>
-              <li><a href="#faq" className="hover:text-white transition-colors">Common questions</a></li>
-            </ul>
-          </div>
-
-          <div className="lg:col-span-3 lg:col-start-10 space-y-3 border-t lg:border-t-0 lg:border-l border-white/[0.08] pt-6 lg:pt-0 lg:pl-8">
-            <h3 className="text-[13px] font-medium text-white">Project</h3>
-            <ul className="space-y-2.5 text-[14px] text-neutral-400">
-              <li>
-                <a
-                  href="https://github.com/Akashcodev001/Ratri"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-white transition-colors"
-                >
-                  Source on GitHub
-                </a>
-              </li>
-              <li>
-                <a
-                  href="https://github.com/akashcodev001"
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-white transition-colors"
-                >
-                  Maintainer profile
-                </a>
-              </li>
-              <li>
-                <a
-                  href={SITE_URL}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="hover:text-white transition-colors"
-                >
-                  Official site
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
-
-        {/* Expressive Brand Statement / Wordmark */}
-        <div data-reveal className="border-t border-white/[0.08] pt-10 flex flex-col gap-6">
-          <p
-            aria-hidden="true"
-            className="font-display font-medium tracking-[-0.04em] leading-[0.88] text-white/[0.92] select-none"
-            style={{ fontSize: 'clamp(3.6rem, 15vw, 11.5rem)' }}
-          >
-            Ratri
-          </p>
-
-          <div className="pt-4 border-t border-white/[0.08] flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[13px] text-neutral-400">
-            <p>© {year} Ratri. Open-source real-time social platform.</p>
-            <p>
-              Built by{' '}
-              <a
-                href="https://github.com/akashcodev001"
-                target="_blank"
-                rel="noreferrer"
-                className="text-white hover:text-[hsl(var(--accent))] transition-colors font-medium"
-              >
-                ak
-              </a>
-            </p>
-          </div>
-        </div>
-      </div>
-    </footer>
-  );
-}

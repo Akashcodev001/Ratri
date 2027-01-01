@@ -1,8 +1,7 @@
 # Ratri Robots Directive
-# Note: robots.txt is a crawl-budget and discovery control, not an access-control or security boundary.
+# Note: robots.txt manages crawl discovery; private rooms also emit X-Robots-Tag: noindex, nofollow.
 User-agent: *
 Allow: /
-Allow: /features
 Disallow: /r/
 Disallow: /v1/
 Disallow: /admin/

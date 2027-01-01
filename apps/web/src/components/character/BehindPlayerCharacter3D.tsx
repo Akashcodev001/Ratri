@@ -112,9 +112,9 @@ function CustomMascotBehindRig({
 }: CustomMascotRigProps) {
   const fbx = useLoader(FBXLoader, CUSTOM_MODEL_PATH);
   const [baseMap, normalMap, roughnessMap] = useTexture([
-    '/models/custom/base.png',
-    '/models/custom/normal.png',
-    '/models/custom/roughness.png',
+    '/models/custom/base.webp',
+    '/models/custom/normal.webp',
+    '/models/custom/roughness.webp',
   ]);
 
   const outerRef = useRef<THREE.Group>(null);

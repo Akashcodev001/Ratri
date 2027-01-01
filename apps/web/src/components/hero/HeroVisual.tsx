@@ -14,9 +14,9 @@ interface HeroVisualProps {
 }
 
 const MODE_ACCENT: Record<HeroRoomMode, string> = {
-  watch: '#F5365D',
-  talk: '#20C997',
-  chill: '#8B5CF6',
+  watch: '#D81B48',
+  talk: '#047857',
+  chill: '#6D28D9',
 };
 
 /**
@@ -61,7 +61,7 @@ export function HeroVisual({ mode, onModeChange, onTriggerCreate }: HeroVisualPr
         {/* Synchronized Held Unit: Medium Player Tablet (z-10) + Gripping Hands (z-20) */}
         <div
           ref={heldUnitRef}
-          className="relative z-10 w-[88%] sm:w-[82%] max-w-[600px] mx-auto overflow-visible will-change-transform"
+          className="relative z-10 w-[88%] sm:w-[82%] max-w-[600px] mx-auto overflow-visible"
         >
           <HeroRatriPlayer
             mode={mode}

@@ -1,5 +1,5 @@
 import { Mic, MicOff, Monitor, Video, VideoOff, Volume2 } from 'lucide-react';
-import screenshareDeskImg from '../../assets/ratri-screenshare-desk.jpg';
+import screenshareDeskImg from '../../assets/ratri-screenshare-desk.webp';
 
 const ILLUSTRATIVE_TILES = [
   { id: 'host', label: 'Host', role: 'Speaking', speaking: true, micOn: true, camOn: true },
@@ -40,11 +40,11 @@ export function CommunicationShowcase() {
               </p>
               <ul data-reveal className="space-y-3 text-[14px] text-[#374151] dark:text-[#CBD2DF] pt-3 border-t border-[#E5E7EB] dark:border-white/[0.08]">
                 <li className="flex items-center gap-2.5">
-                  <Volume2 className="w-4 h-4 text-[hsl(var(--accent))] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <Volume2 className="w-4 h-4 text-[hsl(var(--accent-text))] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>Echo cancellation, noise suppression, and auto gain control</span>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Video className="w-4 h-4 text-[hsl(var(--accent))] shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  <Video className="w-4 h-4 text-[hsl(var(--accent-text))] shrink-0" strokeWidth={1.75} aria-hidden="true" />
                   <span>Toggle camera or microphone at any time without leaving</span>
                 </li>
               </ul>
@@ -114,7 +114,7 @@ export function CommunicationShowcase() {
               <div className="rounded-2xl bg-[#11151E] border border-white/10 overflow-hidden shadow-[0_32px_80px_-34px_rgba(0,0,0,0.75)]">
                 <div className="flex items-center justify-between px-4 py-3 border-b border-white/[0.08] bg-[#141923]">
                   <div className="flex items-center gap-2 text-[12px] text-neutral-200 font-medium">
-                    <Monitor className="w-3.5 h-3.5 text-[hsl(var(--accent))]" strokeWidth={1.75} aria-hidden="true" />
+                    <Monitor className="w-3.5 h-3.5 text-[hsl(var(--accent-text))]" strokeWidth={1.75} aria-hidden="true" />
                     <span>Shared window · Presenter view</span>
                   </div>
                   <span className="text-[11px] font-mono text-neutral-400">Preview</span>

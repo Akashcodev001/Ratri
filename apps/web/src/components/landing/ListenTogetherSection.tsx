@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowRight, CheckCircle2, Disc3, Headphones } from 'lucide-react';
 import { Input } from '../ui/input';
-import voiceSceneImg from '../../assets/ratri-voice-scene.jpg';
+import voiceSceneImg from '../../assets/ratri-voice-scene.webp';
 
 const MOODS = [
   'Late-night lofi',
@@ -136,7 +136,7 @@ export function ListenTogetherSection() {
                         placeholder="you@example.com"
                         value={notifyEmail}
                         onChange={(e) => setNotifyEmail(e.target.value)}
-                        className="h-11 px-3.5 text-base sm:text-sm rounded-xl bg-[#FAF9F7] dark:bg-white/[0.04] border-[#D1D5DB] dark:border-white/[0.12] text-[#0D1017] dark:text-white placeholder:text-[#6B7280] dark:placeholder:text-[#7D8798] focus-visible:border-[#0D1017] dark:focus-visible:border-white/40"
+                        className="h-11 px-3.5 text-base sm:text-sm rounded-xl bg-[#FAF9F7] dark:bg-white/[0.04] border-[#D1D5DB] dark:border-white/[0.12] text-[#0D1017] dark:text-white placeholder:text-[#6B7280] dark:placeholder:text-[#9AA3B2] focus-visible:border-[#0D1017] dark:focus-visible:border-white/40"
                       />
                     </div>
                     <button

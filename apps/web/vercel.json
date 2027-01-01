@@ -5,28 +5,28 @@
   "redirects": [
     {
       "source": "/watch-together",
-      "destination": "/features",
+      "destination": "/features/watch-together",
       "permanent": true
     },
     {
       "source": "/watch-party",
-      "destination": "/features",
+      "destination": "/features/watch-together",
       "permanent": true
     },
     {
       "source": "/screen-share",
-      "destination": "/features",
+      "destination": "/features/screen-sharing",
       "permanent": true
     },
     {
       "source": "/listen-together",
-      "destination": "/features",
+      "destination": "/features/listen-together",
       "permanent": true
     }
   ],
   "rewrites": [
     {
-      "source": "/((?!llms\\.txt$|sitemap\\.xml$|robots\\.txt$).*)",
+      "source": "/((?!llms\\.txt$|sitemap\\.xml$|robots\\.txt$|google[a-z0-9]+\\.html$).*)",
       "destination": "/index.html"
     }
   ],
@@ -51,6 +51,15 @@
     },
     {
       "source": "/r/(.*)",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        }
+      ]
+    },
+    {
+      "source": "/admin/(.*)",
       "headers": [
         {
           "key": "X-Robots-Tag",

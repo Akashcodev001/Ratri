@@ -10,7 +10,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       onClick={toggleTheme}
       type="button"
       aria-label={`Switch to ${isDark ? "light" : "dark"} mode`}
-      className={`relative inline-flex items-center justify-center p-2 rounded-lg transition-colors duration-200 focus:outline-none border border-[hsl(var(--border))] bg-[hsl(var(--surface-elevated))] hover:bg-[hsl(var(--surface-sunken))] text-[hsl(var(--text-secondary))] hover:text-[hsl(var(--text))] cursor-pointer ${className}`}
+      className={`relative inline-flex items-center justify-center min-w-9 min-h-9 p-2 rounded-lg transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-[hsl(var(--accent))] border border-[hsl(var(--border))] bg-[hsl(var(--surface-elevated))] hover:bg-[hsl(var(--surface-sunken))] text-[hsl(var(--text-secondary))] hover:text-[hsl(var(--text))] cursor-pointer ${className}`}
     >
       <div className="relative w-4 h-4 flex items-center justify-center">
         <Sun
