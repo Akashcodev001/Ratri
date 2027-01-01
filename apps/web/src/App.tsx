@@ -2,6 +2,7 @@ import { createBrowserRouter, RouterProvider, Outlet } from "react-router-dom";
 import React from "react";
 import { ThemeProvider } from "./context/ThemeContext";
 import { Header } from "./components/Header";
+import { SmoothScroll } from "./components/layout/SmoothScroll";
 import { SmartSuspense } from "./components/loading/SmartSuspense";
 import { HomeSkeleton } from "./components/skeletons/HomeSkeleton";
 import { RoomSkeleton } from "./components/skeletons/RoomSkeleton";
@@ -94,6 +95,7 @@ class ErrorBoundary extends React.Component<{ children: React.ReactNode }, Error
 function Layout() {
   return (
     <div className="min-h-screen bg-[hsl(var(--bg))] text-[hsl(var(--text))] flex flex-col font-sans transition-colors duration-300">
+      <SmoothScroll />
       <GoogleAnalytics />
       <Header />
       <div className="flex-1">
