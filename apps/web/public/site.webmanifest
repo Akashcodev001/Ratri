@@ -1,0 +1,19 @@
+{
+  "name": "Ratri — Watch Together & Social Video Chat",
+  "short_name": "Ratri",
+  "description": "Open-source real-time social room platform where friends watch videos together, talk over voice or video, share screens, chat, and play party games directly in the browser.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#09090b",
+  "theme_color": "#D81B48",
+  "categories": ["social", "entertainment", "utilities"],
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

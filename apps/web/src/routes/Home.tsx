@@ -27,24 +27,57 @@ export function Home() {
   const homeJsonLd = [
     {
       '@context': 'https://schema.org',
-      '@type': 'WebSite',
+      '@type': 'Organization',
+      '@id': `${SITE_URL}/#organization`,
       name: 'Ratri',
       url: getCanonicalUrl('/'),
-      description: 'Real-time social watch party & spatial voice lounge platform.',
-      potentialAction: {
-        '@type': 'SearchAction',
-        target: `${SITE_URL}/r/{search_term_string}`,
-        'query-input': 'required name=search_term_string',
-      },
+      logo: `${SITE_URL}/favicon.svg`,
+      description:
+        'Independent open-source real-time social room platform for synchronized video watching, voice/video chat, screen sharing, and party games. Not affiliated with the ratri.app OTT streaming service.',
+      sameAs: ['https://github.com/Akashcodev001/Ratri', 'https://github.com/Akashcodev001'],
+      founder: { '@type': 'Person', name: 'Akash', url: 'https://github.com/Akashcodev001' },
     },
     {
       '@context': 'https://schema.org',
-      '@type': 'WebApplication',
+      '@type': 'WebSite',
+      '@id': `${SITE_URL}/#website`,
       name: 'Ratri',
-      url: SITE_URL,
-      description: 'Watch synchronized videos, listen to music, play trivia games, and talk in real-time with friends.',
+      alternateName: 'Ratri Social Rooms',
+      inLanguage: 'en',
+      url: getCanonicalUrl('/'),
+      description:
+        'Free, open-source real-time social platform for synchronized watch parties, WebRTC voice and video chat, screen sharing, shared listening, and browser party games.',
+      publisher: { '@id': `${SITE_URL}/#organization` },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      '@id': `${SITE_URL}/#application`,
+      name: 'Ratri',
+      url: getCanonicalUrl('/'),
+      description:
+        'Browser-based real-time social room platform where friends watch synchronized videos, talk over voice and video, share screens, listen together, and play multiplayer games without signups or downloads. Not an OTT streaming service.',
+      image: `${SITE_URL}/hero_showcase.jpg`,
       applicationCategory: 'SocialNetworkingApplication',
-      operatingSystem: 'All',
+      operatingSystem: 'Web Browser (Windows, macOS, Linux, Android, iOS)',
+      isAccessibleForFree: true,
+      license: 'https://github.com/Akashcodev001/Ratri/blob/main/LICENSE',
+      publisher: { '@id': `${SITE_URL}/#organization` },
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareSourceCode',
+      '@id': `${SITE_URL}/#sourcecode`,
+      name: 'Ratri',
+      url: 'https://github.com/Akashcodev001/Ratri',
+      codeRepository: 'https://github.com/Akashcodev001/Ratri',
+      license: 'https://github.com/Akashcodev001/Ratri/blob/main/LICENSE',
+      author: { '@id': `${SITE_URL}/#organization` },
+      programmingLanguage: ['TypeScript', 'React', 'NestJS', 'JavaScript'],
+      runtimePlatform: 'Node.js, Web Browser',
+      description:
+        'Open-source real-time social platform built with React 19, Vite, NestJS 12, Mongoose 9, Socket.IO, LiveKit, and WebRTC.',
     },
     {
       '@context': 'https://schema.org',
@@ -185,8 +218,8 @@ export function Home() {
   return (
     <div className="min-h-[calc(100vh-4rem)] flex flex-col justify-between text-left">
       <SeoHead
-        title="Ratri — Watch, Listen & Hang Out Together Online"
-        description="Ratri is a real-time social room platform where friends can watch videos together, talk over voice or video, share screens, listen together, and hang out online."
+        title="Ratri — Watch Together Online | Social Video Chat & Watch Parties"
+        description="Ratri is a free, open-source social platform where friends watch videos together, video chat, share screens, listen together, and play games in browser rooms."
         canonicalPath="/"
         jsonLd={homeJsonLd}
       />

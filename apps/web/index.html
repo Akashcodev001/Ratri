@@ -3,31 +3,32 @@
   <head>
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="manifest" href="/site.webmanifest" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
     
     <!-- Primary Meta Tags -->
-    <title>Ratri — Watch, Listen &amp; Hang Out Together Online</title>
-    <meta name="title" content="Ratri — Watch, Listen &amp; Hang Out Together Online" />
-    <meta name="description" content="Ratri is a real-time social room platform where friends can watch videos together, talk over voice or video, share screens, listen together, and hang out online." />
-    <meta name="keywords" content="Ratri, Ratri watch together, watch party online, watch videos with friends, screen share with friends, listen together online" />
+    <title>Ratri — Watch Together Online | Social Video Chat &amp; Watch Parties</title>
+    <meta name="title" content="Ratri — Watch Together Online | Social Video Chat &amp; Watch Parties" />
+    <meta name="description" content="Ratri is a free, open-source social platform where friends watch videos together, video chat, share screens, listen together, and play games in browser rooms." />
+    <meta name="keywords" content="Ratri, Ratri social platform, Ratri watch together, Ratri open source, watch party online, watch videos with friends, video chat rooms, screen share with friends" />
     <meta name="author" content="Akash (Akashcodev001)" />
-    <meta name="theme-color" content="#09090b" />
+    <meta name="theme-color" content="#D81B48" />
     <link rel="canonical" href="https://ratri-silk.vercel.app/" />
     <meta name="google-site-verification" content="90fk1T-sVa1A6YvN5y2r05ERDgUojhDPdU6z6BMvYwg" />
 
     <!-- Open Graph / Facebook / WhatsApp -->
     <meta property="og:type" content="website" />
     <meta property="og:url" content="https://ratri-silk.vercel.app/" />
-    <meta property="og:title" content="Ratri — Watch, Listen &amp; Hang Out Together Online" />
-    <meta property="og:description" content="Ratri is a real-time social room platform where friends can watch videos together, talk over voice or video, share screens, listen together, and hang out online." />
+    <meta property="og:title" content="Ratri — Watch Together Online | Social Video Chat &amp; Watch Parties" />
+    <meta property="og:description" content="Ratri is a free, open-source social platform where friends watch videos together, video chat, share screens, listen together, and play games in browser rooms." />
     <meta property="og:image" content="https://ratri-silk.vercel.app/hero_showcase.jpg" />
     <meta property="og:site_name" content="Ratri" />
 
     <!-- Twitter / X -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:url" content="https://ratri-silk.vercel.app/" />
-    <meta name="twitter:title" content="Ratri — Watch, Listen &amp; Hang Out Together Online" />
-    <meta name="twitter:description" content="Ratri is a real-time social room platform where friends can watch videos together, talk over voice or video, share screens, listen together, and hang out online." />
+    <meta name="twitter:title" content="Ratri — Watch Together Online | Social Video Chat &amp; Watch Parties" />
+    <meta name="twitter:description" content="Ratri is a free, open-source social platform where friends watch videos together, video chat, share screens, listen together, and play games in browser rooms." />
     <meta name="twitter:image" content="https://ratri-silk.vercel.app/hero_showcase.jpg" />
 
     <!-- Fonts -->
@@ -35,7 +36,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&display=swap" rel="stylesheet">
 
-    <!-- Structured Data (Schema.org Entity Graph: Organization, WebSite, SoftwareApplication) -->
+    <!-- Structured Data (Schema.org Entity Graph: Organization, WebSite, SoftwareApplication, SoftwareSourceCode) -->
     <script type="application/ld+json">
       [
         {
@@ -43,15 +44,17 @@
           "@type": "Organization",
           "@id": "https://ratri-silk.vercel.app/#organization",
           "name": "Ratri",
-          "url": "https://ratri-silk.vercel.app",
+          "url": "https://ratri-silk.vercel.app/",
           "logo": "https://ratri-silk.vercel.app/favicon.svg",
+          "description": "Independent open-source real-time social room platform for synchronized video watching, voice/video chat, screen sharing, and party games. Not affiliated with the ratri.app OTT streaming service.",
           "sameAs": [
             "https://github.com/Akashcodev001/Ratri",
             "https://github.com/Akashcodev001"
           ],
           "founder": {
             "@type": "Person",
-            "name": "Akash"
+            "name": "Akash",
+            "url": "https://github.com/Akashcodev001"
           }
         },
         {
@@ -60,7 +63,9 @@
           "@id": "https://ratri-silk.vercel.app/#website",
           "url": "https://ratri-silk.vercel.app/",
           "name": "Ratri",
-          "description": "Real-time social room platform for synchronized video watching, music listening, and spatial voice chat.",
+          "alternateName": "Ratri Social Rooms",
+          "inLanguage": "en",
+          "description": "Free, open-source real-time social platform for synchronized watch parties, WebRTC voice and video chat, screen sharing, shared listening, and browser party games.",
           "publisher": {
             "@id": "https://ratri-silk.vercel.app/#organization"
           }
@@ -70,20 +75,28 @@
           "@type": "SoftwareApplication",
           "@id": "https://ratri-silk.vercel.app/#application",
           "name": "Ratri",
-          "url": "https://ratri-silk.vercel.app",
-          "applicationCategory": "MultimediaApplication",
-          "operatingSystem": "All",
+          "url": "https://ratri-silk.vercel.app/",
+          "description": "Browser-based real-time social room platform where friends watch synchronized videos, talk over voice and video, share screens, listen together, and play multiplayer games without signups or downloads. Not an OTT streaming service.",
+          "image": "https://ratri-silk.vercel.app/hero_showcase.jpg",
+          "applicationCategory": "SocialNetworkingApplication",
+          "operatingSystem": "Web Browser (Windows, macOS, Linux, Android, iOS)",
+          "isAccessibleForFree": true,
+          "license": "https://github.com/Akashcodev001/Ratri/blob/main/LICENSE",
+          "publisher": {
+            "@id": "https://ratri-silk.vercel.app/#organization"
+          },
           "offers": {
             "@type": "Offer",
             "price": "0",
             "priceCurrency": "USD"
           },
           "featureList": [
-            "Synchronized YouTube and web video playback",
-            "Low-latency WebRTC spatial voice & video chat",
-            "Browser screen sharing with friends",
-            "Real-time audio listening lounges",
-            "Instant room creation with zero signup required"
+            "Synchronized YouTube and MP4 video playback",
+            "Low-latency WebRTC voice and video chat with LiveKit SFU support",
+            "Browser screen, window, and tab sharing",
+            "Shared music and audio listening rooms",
+            "Five built-in real-time multiplayer party games",
+            "Instant private room creation with zero signup required"
           ]
         },
         {
@@ -91,14 +104,20 @@
           "@type": "SoftwareSourceCode",
           "@id": "https://ratri-silk.vercel.app/#sourcecode",
           "name": "Ratri",
+          "url": "https://github.com/Akashcodev001/Ratri",
           "codeRepository": "https://github.com/Akashcodev001/Ratri",
+          "license": "https://github.com/Akashcodev001/Ratri/blob/main/LICENSE",
+          "author": {
+            "@id": "https://ratri-silk.vercel.app/#organization"
+          },
           "programmingLanguage": [
             "TypeScript",
             "React",
-            "NestJS"
+            "NestJS",
+            "JavaScript"
           ],
-          "runtimePlatform": "Node.js, Browser",
-          "description": "Open-source real-time watch party and spatial audio hangout platform built with React 19, Socket.IO, and WebRTC."
+          "runtimePlatform": "Node.js, Web Browser",
+          "description": "Open-source real-time social platform for watch-together rooms, video chat, screen sharing, and multiplayer games built with React 19, Vite, NestJS 12, Mongoose 9, Socket.IO, LiveKit, and WebRTC."
         },
         {
           "@context": "https://schema.org",

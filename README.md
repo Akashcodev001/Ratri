@@ -4,20 +4,22 @@
 
   <img src="apps/web/public/favicon.svg" alt="RATRI Logo" width="100" height="100" />
 
-  <h1 align="center"><b>Ratri — Watch, Listen & Hang Out Together Online</b></h1>
+  <h1 align="center"><b>Ratri — Open-Source Watch Together &amp; Social Video Chat Platform</b></h1>
 
   <p align="center">
-    <b>Real-Time Watch Party • Synchronized Media Playback • WebRTC Voice & Video • Screen Sharing</b>
+    <b>Real-Time Social Rooms • Synchronized Watch Parties • WebRTC &amp; LiveKit Voice/Video • Screen Sharing • Multiplayer Games</b>
   </p>
 
   <p align="center">
     <a href="https://ratri-silk.vercel.app" target="_blank">
-      <img src="https://img.shields.io/badge/Live_App-https%3A%2F%2Fratri--silk.vercel.app-BE123C?style=for-the-badge&logo=vercel&logoColor=white" alt="Live App" />
+      <img src="https://img.shields.io/badge/Live_App-https%3A%2F%2Fratri--silk.vercel.app-D81B48?style=for-the-badge&logo=vercel&logoColor=white" alt="Live App" />
     </a>
     <a href="https://ratri.onrender.com/v1" target="_blank">
-      <img src="https://img.shields.io/badge/API_Status-Online-00C7B7?style=for-the-badge&logo=render&logoColor=white" alt="Backend API" />
+      <img src="https://img.shields.io/badge/API_Status-Online-047857?style=for-the-badge&logo=render&logoColor=white" alt="Backend API" />
     </a>
-    <img src="https://img.shields.io/badge/License-MIT-000000?style=for-the-badge" alt="License" />
+    <a href="LICENSE">
+      <img src="https://img.shields.io/badge/License-MIT-000000?style=for-the-badge" alt="MIT License" />
+    </a>
   </p>
 
   <br />
@@ -33,7 +35,11 @@
 
 ## 🌟 Overview
 
-**Ratri** is a real-time social watch-together platform for watching videos, voice/video chatting, screen sharing, and hanging out with friends online.
+**Ratri** (`https://ratri-silk.vercel.app/`) is a free, open-source, browser-based **real-time social room platform** for watching videos together, voice/video chatting, screen sharing, listening together, and playing multiplayer party games with friends.
+
+> **Identity note:** This repository (`Akashcodev001/Ratri`) is the official open-source **social hangout and watch-together web app** built by Akash. It is **not** an OTT movie streaming subscription service and has no affiliation with `ratri.app` (Flowing Water Films Private Limited).
+
+Explore the live app: [Home](https://ratri-silk.vercel.app/) · [Features](https://ratri-silk.vercel.app/features) · [Watch Together](https://ratri-silk.vercel.app/features/watch-together) · [Voice & Video](https://ratri-silk.vercel.app/features/voice-video) · [How It Works](https://ratri-silk.vercel.app/how-it-works) · [Guides](https://ratri-silk.vercel.app/guides) · [About](https://ratri-silk.vercel.app/about)
 
 Designed with a **guest-first philosophy**, users can create an instant room in seconds, share a link or code, and invite friends to watch, talk, and listen together—with zero mandatory signups or software downloads.
 
@@ -54,25 +60,25 @@ RATRI is organized as a high-performance **pnpm monorepo**:
 
 ```mermaid
 graph TD
-    Client["🌐 React 19 Frontend (Vite + TailwindCSS)"]
-    Gateway["🚀 NestJS Gateway (Socket.IO + WebRTC Signaling)"]
-    DB[("🍃 MongoDB Atlas")]
-    Cache[("⚡ Redis Cache")]
+    Client["🌐 React 19 Frontend (Vite 8 + Tailwind CSS 4)"]
+    Gateway["🚀 NestJS 12 Gateway (Socket.IO + WebRTC Signaling)"]
+    SFU["📡 LiveKit SFU (Optional Multi-Peer Media)"]
+    DB[("🍃 MongoDB Atlas (Mongoose 9)")]
 
     Client <-->|"WebSockets / WSS"| Gateway
-    Client <-->|"Peer-to-Peer Media"| Client
-    Gateway <-->|"Persistence"| DB
-    Gateway <-->|"Pub/Sub & Room State"| Cache
+    Client <-->|"Peer-to-Peer / SFU Media"| SFU
+    Gateway <-->|"Persistence & TTL Expiry"| DB
 ```
 
 ### 💻 Technologies Used
 
 | Layer | Stack |
 | :--- | :--- |
-| **Frontend** | React 19, Vite, TypeScript, TailwindCSS, Lucide Icons, Framer Motion |
-| **Backend** | NestJS 10, Socket.IO, WebRTC Signaling, RxJS, Class-Validator |
-| **Database & Cache** | MongoDB Atlas (Mongoose), Redis |
-| **DevOps & Hosting** | Vercel (Frontend), Render Docker Container (Backend) |
+| **Frontend** | React 19, Vite 8, TypeScript 6, Tailwind CSS 4, Three.js / R3F, GSAP, Lenis, Socket.IO Client, LiveKit Client |
+| **Backend** | NestJS 12, Socket.IO, LiveKit Server SDK, WebRTC Signaling, RxJS, `class-validator`, Zod, Helmet, `@nestjs/throttler` |
+| **Database** | MongoDB Atlas (Mongoose 9) with TTL room expiry (`purgeAt`) |
+| **Shared Packages** | `@ratri/types`, `@ratri/validation` (pnpm workspaces + Turborepo) |
+| **Quality & Hosting** | Oxlint, Vitest 4, CodeRabbit, GitHub Actions, Vercel (Frontend), Render Docker (Backend) |
 
 ---
 
@@ -161,6 +167,12 @@ pnpm run dev
 - ⚡ **Rate-Limiting**: `@nestjs/throttler` limits spam requests.
 - 🌐 **Content Security Policy**: Hardened Helmet security headers.
 - 🤖 **Automated Code Review**: Configured with CodeRabbit (`.coderabbit.yaml` and `.coderabbit/instructions/`) alongside GitHub Actions CI.
+
+---
+
+## 📄 License
+
+Licensed under the [MIT License](LICENSE). Copyright (c) 2026 Akash ([Akashcodev001](https://github.com/Akashcodev001)).
 
 ---
 

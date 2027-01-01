@@ -58,21 +58,22 @@ function breadcrumb(items) {
 const routes = [
   {
     path: '',
-    title: 'Ratri — Watch, Listen & Hang Out Together Online',
+    title: 'Ratri — Watch Together Online | Social Video Chat & Watch Parties',
     description:
-      'Open a free private browser room to watch videos together, listen to music, talk over WebRTC voice and video, share screens, and play games — no signups or downloads.',
-    body: `<main><h1>Good nights don’t need the same room.</h1><p>Ratri is a free, open-source social room platform where friends watch synchronized YouTube and MP4 videos, listen to music, talk over WebRTC voice and video, share screens, chat, and play multiplayer games directly in the browser. Not affiliated with the ratri.app OTT streaming app.</p><p><a href="/features">Explore all features</a> · <a href="/guides">Read guides</a> · <a href="/how-it-works">See how it works</a></p></main>`,
+      'Ratri is a free, open-source social platform where friends watch videos together, video chat, share screens, listen together, and play games in browser rooms.',
+    body: `<main><h1>Good nights don’t need the same room.</h1><p>Ratri is a free, open-source social room platform where friends watch synchronized YouTube and MP4 videos, listen to music, talk over WebRTC voice and video, share screens, chat, and play multiplayer games directly in the browser. Not affiliated with the ratri.app OTT streaming app.</p><p><a href="/features">Explore all features</a> · <a href="/guides">Read guides</a> · <a href="/how-it-works">See how it works</a> · <a href="https://github.com/Akashcodev001/Ratri">GitHub source code</a></p></main>`,
     jsonLd: [
       {
         '@context': 'https://schema.org',
         '@type': 'Organization',
         '@id': `${SITE_URL}/#organization`,
         name: 'Ratri',
-        url: SITE_URL,
+        url: `${SITE_URL}/`,
         logo: `${SITE_URL}/favicon.svg`,
         description:
-          'Open-source real-time social hangout rooms for synchronized watching, shared listening, voice/video chat, screen sharing, and party games. Independent from ratri.app.',
-        sameAs: ['https://github.com/Akashcodev001/Ratri'],
+          'Independent open-source real-time social room platform for synchronized video watching, voice/video chat, screen sharing, and party games. Not affiliated with the ratri.app OTT streaming service.',
+        sameAs: ['https://github.com/Akashcodev001/Ratri', 'https://github.com/Akashcodev001'],
+        founder: { '@type': 'Person', name: 'Akash', url: 'https://github.com/Akashcodev001' },
       },
       {
         '@context': 'https://schema.org',
@@ -80,15 +81,26 @@ const routes = [
         '@id': `${SITE_URL}/#website`,
         url: `${SITE_URL}/`,
         name: 'Ratri',
+        alternateName: 'Ratri Social Rooms',
+        inLanguage: 'en',
+        description:
+          'Free, open-source real-time social platform for synchronized watch parties, WebRTC voice and video chat, screen sharing, shared listening, and browser party games.',
         publisher: { '@id': `${SITE_URL}/#organization` },
       },
       {
         '@context': 'https://schema.org',
         '@type': 'SoftwareApplication',
+        '@id': `${SITE_URL}/#application`,
         name: 'Ratri',
-        url: SITE_URL,
+        url: `${SITE_URL}/`,
+        description:
+          'Browser-based real-time social room platform where friends watch synchronized videos, talk over voice and video, share screens, listen together, and play multiplayer games without signups or downloads. Not an OTT streaming service.',
+        image: `${SITE_URL}/hero_showcase.jpg`,
         applicationCategory: 'SocialNetworkingApplication',
-        operatingSystem: 'Web browser',
+        operatingSystem: 'Web Browser (Windows, macOS, Linux, Android, iOS)',
+        isAccessibleForFree: true,
+        license: 'https://github.com/Akashcodev001/Ratri/blob/main/LICENSE',
+        publisher: { '@id': `${SITE_URL}/#organization` },
         offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
         featureList: [
           'Synchronized YouTube and MP4 video playback',
@@ -101,9 +113,16 @@ const routes = [
       {
         '@context': 'https://schema.org',
         '@type': 'SoftwareSourceCode',
+        '@id': `${SITE_URL}/#sourcecode`,
         name: 'Ratri',
+        url: 'https://github.com/Akashcodev001/Ratri',
         codeRepository: 'https://github.com/Akashcodev001/Ratri',
-        programmingLanguage: ['TypeScript', 'React', 'NestJS'],
+        license: 'https://github.com/Akashcodev001/Ratri/blob/main/LICENSE',
+        author: { '@id': `${SITE_URL}/#organization` },
+        programmingLanguage: ['TypeScript', 'React', 'NestJS', 'JavaScript'],
+        runtimePlatform: 'Node.js, Web Browser',
+        description:
+          'Open-source real-time social platform built with React 19, Vite, NestJS 12, Mongoose 9, Socket.IO, LiveKit, and WebRTC.',
       },
     ],
   },

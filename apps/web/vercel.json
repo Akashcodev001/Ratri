@@ -26,11 +26,20 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!llms\\.txt$|sitemap\\.xml$|robots\\.txt$|google[a-z0-9]+\\.html$).*)",
+      "source": "/((?!llms\\.txt$|sitemap\\.xml$|robots\\.txt$|site\\.webmanifest$|google[a-z0-9]+\\.html$).*)",
       "destination": "/index.html"
     }
   ],
   "headers": [
+    {
+      "source": "/site.webmanifest",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/manifest+json; charset=utf-8"
+        }
+      ]
+    },
     {
       "source": "/llms.txt",
       "headers": [

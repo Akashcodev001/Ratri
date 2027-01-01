@@ -127,6 +127,34 @@ if (!fs.existsSync(robotsPath)) {
   }
 }
 
+// Validate site.webmanifest
+const manifestPath = path.join(distDir, 'site.webmanifest');
+if (!fs.existsSync(manifestPath)) {
+  errors.push('site.webmanifest missing in dist/');
+} else {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    if (!manifest.name || !manifest.short_name) errors.push('site.webmanifest missing name/short_name');
+  } catch (e) {
+    errors.push(`site.webmanifest invalid JSON (${e.message})`);
+  }
+}
+
+// Validate brand entity consistency on homepage
+const homeHtml = fs.readFileSync(path.join(distDir, 'index.html'), 'utf8');
+if (/dashspandan\/Ratri/i.test(homeHtml)) {
+  errors.push('/: references unrelated repository dashspandan/Ratri');
+}
+if (/silk\s+saree|textile\s+retailer/i.test(homeHtml)) {
+  errors.push('/: contains unrelated textile/silk wording');
+}
+if (!homeHtml.includes('https://github.com/Akashcodev001/Ratri')) {
+  errors.push('/: missing canonical GitHub repository link https://github.com/Akashcodev001/Ratri');
+}
+if (!homeHtml.includes('"SocialNetworkingApplication"')) {
+  errors.push('/: SoftwareApplication schema missing SocialNetworkingApplication category');
+}
+
 // Validate llms.txt URLs
 const llmsPath = path.join(distDir, 'llms.txt');
 if (fs.existsSync(llmsPath)) {
