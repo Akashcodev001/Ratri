@@ -160,6 +160,7 @@ pnpm run dev
 - 🛡️ **Room Boundaries**: Signals strictly blocked across different room IDs.
 - ⚡ **Rate-Limiting**: `@nestjs/throttler` limits spam requests.
 - 🌐 **Content Security Policy**: Hardened Helmet security headers.
+- 🤖 **Automated Code Review**: Configured with CodeRabbit (`.coderabbit.yaml` and `.coderabbit/instructions/`) alongside GitHub Actions CI.
 
 ---
 
